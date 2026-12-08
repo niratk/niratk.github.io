@@ -1,0 +1,84 @@
+<dialog
+  id="image-lightbox"
+  aria-label="拡大画像プレビュー"
+  class="image-lightbox fixed inset-0 m-0 h-dvh w-screen max-h-none max-w-none border-0 bg-white/92 p-4 backdrop-blur-md sm:p-8 dark:bg-zinc-950/92"
+>
+  <button
+    type="button"
+    data-lightbox-close
+    aria-label="拡大表示を閉じる"
+    class="fixed top-4 right-4 z-10 inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-zinc-200 bg-white/90 text-zinc-600 shadow-sm transition-colors hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none sm:top-6 sm:right-6 dark:border-zinc-800 dark:bg-zinc-900/90 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-50"
+  >
+    <svg
+      class="h-5 w-5"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M18 6 6 18"></path>
+      <path d="m6 6 12 12"></path>
+    </svg>
+  </button>
+
+  <figure class="image-lightbox-figure m-0 flex max-h-full max-w-full flex-col items-center justify-center gap-3">
+    <img
+      data-lightbox-image
+      alt=""
+      class="max-h-[calc(100dvh-6rem)] max-w-[calc(100vw-2rem)] cursor-zoom-out rounded-xl border border-zinc-200 bg-white object-contain shadow-2xl select-none sm:max-w-[calc(100vw-6rem)] dark:border-zinc-800 dark:bg-zinc-950"
+    />
+    <figcaption
+      data-lightbox-caption
+      hidden
+      class="max-w-2xl px-2 text-center text-sm leading-relaxed text-zinc-600 dark:text-zinc-400"
+    ></figcaption>
+  </figure>
+</dialog>
+
+<style>
+  .image-lightbox::backdrop {
+    background: transparent;
+  }
+
+  .image-lightbox[open] {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .image-lightbox[open] .image-lightbox-figure {
+    opacity: 0;
+    transform: scale(0.96);
+    transition:
+      opacity 180ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .image-lightbox[open][data-state='open'] {
+    opacity: 1;
+  }
+
+  .image-lightbox[open][data-state='open'] .image-lightbox-figure {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .image-lightbox[open],
+    .image-lightbox[open] .image-lightbox-figure {
+      transition: none;
+      transform: none;
+    }
+  }
+</style>
+
+<script>
+  import { initImageLightbox } from '@/scripts/image-lightbox';
+
+  initImageLightbox();
+</script>

@@ -130,6 +130,10 @@
   @apply my-6 max-w-full rounded-xl border border-zinc-200 dark:border-zinc-800;
 }
 
+.prose-content img[data-zoomable="true"] {
+  @apply cursor-zoom-in transition-opacity duration-150 hover:opacity-90 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:ring-offset-2 focus-visible:outline-none dark:focus-visible:ring-zinc-600 dark:focus-visible:ring-offset-zinc-950;
+}
+
 /* KaTeX math rendering adjustments */
 .prose-content .katex {
   font-size: 1.05em;

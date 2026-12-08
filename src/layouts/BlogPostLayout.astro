@@ -2,6 +2,7 @@
 import 'katex/dist/katex.min.css';
 import type { MarkdownHeading } from 'astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
+import ImageLightbox from '@/components/ImageLightbox.astro';
 import TableOfContents from '@/components/TableOfContents.astro';
 import {
   estimateReadingTime,
@@ -142,4 +143,6 @@ const hasToc = headings.some((h) => h.depth === 2 || h.depth === 3);
 
     <TableOfContents headings={headings} variant="sidebar" />
   </div>
+
+  <ImageLightbox />
 </BaseLayout>
