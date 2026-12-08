@@ -10,6 +10,19 @@ interface CharBlock {
   alive: boolean;
 }
 
+interface SolidBlock {
+  el: HTMLElement;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  radii: [number, number, number, number];
+  hitFlash: number;
+  lastHitX: number;
+  lastHitY: number;
+  lastHitAge: number;
+}
+
 interface TextReplacement {
   parent: Node;
   originalNode: Text;
@@ -255,6 +268,7 @@ class SoundEngine {
   public muted: boolean;
   private lastBrickAt = 0;
   private lastWallAt = 0;
+  private lastSolidAt = 0;
   private lastPaddleAt = 0;
 
   constructor() {
@@ -319,6 +333,14 @@ class SoundEngine {
     if (now - this.lastWallAt < 40) return;
     this.lastWallAt = now;
     this.tone(210, 180, 0.05, 'sine', 0.05);
+  }
+
+  public playSolidBlock(): void {
+    const now = performance.now();
+    if (now - this.lastSolidAt < 35) return;
+    this.lastSolidAt = now;
+    this.tone(420, 290, 0.055, 'triangle', 0.065, 0);
+    this.tone(860, 620, 0.04, 'sine', 0.035, 0);
   }
 
   public playPaddle(): void {
@@ -403,6 +425,8 @@ class TextBreakoutGame {
   private destroyedBlocks = 0;
 
   private blocks: CharBlock[] = [];
+  private solidBlocks: SolidBlock[] = [];
+  private solidLoadCleanup: (() => void)[] = [];
   private replacements: TextReplacement[] = [];
   private particles: Particle[] = [];
   private shockwaves: Shockwave[] = [];
@@ -577,6 +601,7 @@ class TextBreakoutGame {
     this.canvas = null;
     this.ctx = null;
     this.blocks = [];
+    this.solidBlocks = [];
     this.particles = [];
     this.shockwaves = [];
     this.floatingScores = [];
@@ -805,9 +830,109 @@ class TextBreakoutGame {
     return true;
   }
 
+  private computeSolidBlockGeometry(
+    el: HTMLElement,
+  ): { x: number; y: number; w: number; h: number; radii: [number, number, number, number] } | null {
+    const rect = el.getBoundingClientRect();
+    if (rect.width < 20 || rect.height < 20) return null;
+
+    const clip = this.getEffectiveClipBox(el);
+    if (clip.right <= clip.left || clip.bottom <= clip.top) return null;
+
+    const left = Math.max(rect.left, clip.left);
+    const top = Math.max(rect.top, clip.top);
+    const right = Math.min(rect.right, clip.right);
+    const bottom = Math.min(rect.bottom, clip.bottom);
+
+    const w = right - left;
+    const h = bottom - top;
+    if (w < 12 || h < 12) return null;
+
+    const style = window.getComputedStyle(el);
+    const refSize = Math.min(rect.width, rect.height);
+    const parseRadius = (val: string): number => {
+      const token = val.split(' ')[0] ?? '';
+      const n = parseFloat(token);
+      if (!Number.isFinite(n) || n <= 0) return 0;
+      return token.endsWith('%') ? (n / 100) * refSize : n;
+    };
+
+    const maxR = Math.min(w, h) / 2;
+    const clippedLeft = left > rect.left + 0.5;
+    const clippedRight = right < rect.right - 0.5;
+    const clippedTop = top > rect.top + 0.5;
+    const clippedBottom = bottom < rect.bottom - 0.5;
+
+    const tl =
+      clippedTop || clippedLeft ? 0 : Math.min(parseRadius(style.borderTopLeftRadius), maxR);
+    const tr =
+      clippedTop || clippedRight ? 0 : Math.min(parseRadius(style.borderTopRightRadius), maxR);
+    const br =
+      clippedBottom || clippedRight
+        ? 0
+        : Math.min(parseRadius(style.borderBottomRightRadius), maxR);
+    const bl =
+      clippedBottom || clippedLeft
+        ? 0
+        : Math.min(parseRadius(style.borderBottomLeftRadius), maxR);
+
+    return { x: left, y: top, w, h, radii: [tl, tr, br, bl] };
+  }
+
+  private collectSolidBlocks(roots: Element[]): void {
+    const seen = new Set<HTMLElement>();
+    for (const root of roots) {
+      const images = root.querySelectorAll('img');
+      for (const img of images) {
+        if (seen.has(img)) continue;
+        seen.add(img);
+        if (!this.isElementVisible(img)) continue;
+        if (img.complete && img.naturalWidth === 0) continue;
+
+        const geom = this.computeSolidBlockGeometry(img);
+        if (!geom) continue;
+
+        img.setAttribute('data-breakout-solid', 'true');
+        this.solidBlocks.push({
+          el: img,
+          x: geom.x,
+          y: geom.y,
+          w: geom.w,
+          h: geom.h,
+          radii: geom.radii,
+          hitFlash: 0,
+          lastHitX: geom.x + geom.w / 2,
+          lastHitY: geom.y + geom.h / 2,
+          lastHitAge: 999,
+        });
+
+        if (!img.complete) {
+          const onLoad = () => {
+            if (this.active) {
+              this.remeasureBlocks();
+            }
+          };
+          img.addEventListener('load', onLoad, { once: true });
+          this.solidLoadCleanup.push(() => img.removeEventListener('load', onLoad));
+        }
+      }
+    }
+  }
+
+  private isPointInsideSolidBlock(x: number, y: number): boolean {
+    for (const s of this.solidBlocks) {
+      if (s.w <= 0 || s.h <= 0) continue;
+      if (x >= s.x && x <= s.x + s.w && y >= s.y && y <= s.y + s.h) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   private collectBlocks(): void {
     this.restoreDOM();
     this.blocks = [];
+    this.solidBlocks = [];
 
     const roots: Element[] = [];
     const main = document.querySelector('main');
@@ -815,6 +940,9 @@ class TextBreakoutGame {
     if (main) roots.push(main);
     if (footer) roots.push(footer);
     if (roots.length === 0) roots.push(document.body);
+
+    // Collect indestructible blocks (e.g., images) before filtering character blocks
+    this.collectSolidBlocks(roots);
 
     const playTop = HUD_HEIGHT + 4;
     const playBottom = this.getBlockZoneBottom();
@@ -952,6 +1080,10 @@ class TextBreakoutGame {
         continue;
       }
 
+      if (this.isPointInsideSolidBlock(cx, cy)) {
+        continue;
+      }
+
       const minHitW = Math.max(rect.width, 6);
       const minHitH = Math.max(rect.height, 8);
       const x = rect.left - (minHitW - rect.width) / 2;
@@ -975,6 +1107,19 @@ class TextBreakoutGame {
   }
 
   private remeasureBlocks(): void {
+    for (const s of this.solidBlocks) {
+      const geom = this.computeSolidBlockGeometry(s.el);
+      if (geom) {
+        s.x = geom.x;
+        s.y = geom.y;
+        s.w = geom.w;
+        s.h = geom.h;
+        s.radii = geom.radii;
+      } else {
+        s.w = 0;
+        s.h = 0;
+      }
+    }
     for (const b of this.blocks) {
       if (!b.alive) continue;
       const rect = b.el.getBoundingClientRect();
@@ -988,6 +1133,15 @@ class TextBreakoutGame {
   }
 
   private restoreDOM(): void {
+    for (const cleanup of this.solidLoadCleanup) {
+      cleanup();
+    }
+    this.solidLoadCleanup = [];
+    for (const s of this.solidBlocks) {
+      s.el.removeAttribute('data-breakout-solid');
+    }
+    this.solidBlocks = [];
+
     for (let i = this.replacements.length - 1; i >= 0; i--) {
       const rep = this.replacements[i];
       const first = rep.insertedNodes[0];
@@ -1017,6 +1171,10 @@ class TextBreakoutGame {
     for (const b of this.blocks) {
       b.alive = true;
       b.el.style.visibility = '';
+    }
+    for (const s of this.solidBlocks) {
+      s.hitFlash = 0;
+      s.lastHitAge = 999;
     }
     this.destroyedBlocks = 0;
     this.score = 0;
@@ -2041,6 +2199,29 @@ class TextBreakoutGame {
     }
   }
 
+  private spawnSolidImpactParticles(x: number, y: number, nx: number, ny: number): void {
+    const baseAngle = Math.atan2(ny, nx);
+    const colors = ['#38bdf8', '#7dd3fc', '#e0f2fe', '#0284c7'];
+    for (let i = 0; i < 6; i++) {
+      const angle = baseAngle + (Math.random() - 0.5) * 1.6;
+      const speed = 75 + Math.random() * 130;
+      const maxLife = 0.22 + Math.random() * 0.18;
+      this.particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 20,
+        size: 2 + Math.random() * 2.5,
+        color: colors[i % colors.length],
+        alpha: 1,
+        life: maxLife,
+        maxLife,
+        rotation: Math.random() * Math.PI * 2,
+        vRot: (Math.random() - 0.5) * 12,
+      });
+    }
+  }
+
   private spawnParticles(block: CharBlock, count = 7): void {
     const cx = block.x + block.w / 2;
     const cy = block.y + block.h / 2;
@@ -2151,6 +2332,14 @@ class TextBreakoutGame {
     }
     if (this.guardFlash > 0) {
       this.guardFlash = Math.max(0, this.guardFlash - dt * 2.6);
+    }
+    for (const s of this.solidBlocks) {
+      if (s.hitFlash > 0) {
+        s.hitFlash = Math.max(0, s.hitFlash - dt * 3.8);
+      }
+      if (s.lastHitAge < 1) {
+        s.lastHitAge += dt;
+      }
     }
     if (this.paddle.bounceOffset > 0.01) {
       this.paddle.bounceOffset *= Math.pow(0.001, dt);
@@ -2508,11 +2697,175 @@ class TextBreakoutGame {
           this.updateEffectsUI();
         }
 
+        // Indestructible (solid) block collisions (e.g. images) — always deflects, even when piercing
+        const rSq = ball.r * ball.r;
+
+        for (let i = 0; i < this.solidBlocks.length; i++) {
+          const s = this.solidBlocks[i];
+          if (s.w <= 0 || s.h <= 0) continue;
+
+          if (
+            ball.x + ball.r < s.x ||
+            ball.x - ball.r > s.x + s.w ||
+            ball.y + ball.r < s.y ||
+            ball.y - ball.r > s.y + s.h
+          ) {
+            continue;
+          }
+
+          const [tl, tr, br, bl] = s.radii;
+          let collided = false;
+          let hitX = ball.x;
+          let hitY = ball.y;
+          let normalX = 0;
+          let normalY = -1;
+
+          // Check rounded corner regions first so collision matches the visual border-radius exactly
+          let cornerCenterX = 0;
+          let cornerCenterY = 0;
+          let cornerRadius = 0;
+          if (tl > 0 && ball.x < s.x + tl && ball.y < s.y + tl) {
+            cornerCenterX = s.x + tl;
+            cornerCenterY = s.y + tl;
+            cornerRadius = tl;
+          } else if (tr > 0 && ball.x > s.x + s.w - tr && ball.y < s.y + tr) {
+            cornerCenterX = s.x + s.w - tr;
+            cornerCenterY = s.y + tr;
+            cornerRadius = tr;
+          } else if (br > 0 && ball.x > s.x + s.w - br && ball.y > s.y + s.h - br) {
+            cornerCenterX = s.x + s.w - br;
+            cornerCenterY = s.y + s.h - br;
+            cornerRadius = br;
+          } else if (bl > 0 && ball.x < s.x + bl && ball.y > s.y + s.h - bl) {
+            cornerCenterX = s.x + bl;
+            cornerCenterY = s.y + s.h - bl;
+            cornerRadius = bl;
+          }
+
+          if (cornerRadius > 0) {
+            const cdx = ball.x - cornerCenterX;
+            const cdy = ball.y - cornerCenterY;
+            const cDistSq = cdx * cdx + cdy * cdy;
+            const maxDist = cornerRadius + ball.r;
+
+            if (cDistSq <= maxDist * maxDist) {
+              collided = true;
+              const cDist = Math.sqrt(cDistSq);
+              if (cDist > 0.0001) {
+                normalX = cdx / cDist;
+                normalY = cdy / cDist;
+              } else {
+                normalX = cornerCenterX < s.x + s.w / 2 ? -Math.SQRT1_2 : Math.SQRT1_2;
+                normalY = cornerCenterY < s.y + s.h / 2 ? -Math.SQRT1_2 : Math.SQRT1_2;
+              }
+              hitX = cornerCenterX + normalX * cornerRadius;
+              hitY = cornerCenterY + normalY * cornerRadius;
+              ball.x = cornerCenterX + normalX * (maxDist + 0.5);
+              ball.y = cornerCenterY + normalY * (maxDist + 0.5);
+
+              const dot = ball.vx * normalX + ball.vy * normalY;
+              if (dot < 0) {
+                ball.vx -= 2 * dot * normalX;
+                ball.vy -= 2 * dot * normalY;
+              }
+            }
+          } else {
+            const closestX = clamp(ball.x, s.x, s.x + s.w);
+            const closestY = clamp(ball.y, s.y, s.y + s.h);
+            const dx = ball.x - closestX;
+            const dy = ball.y - closestY;
+            const distSq = dx * dx + dy * dy;
+
+            if (distSq <= rSq) {
+              collided = true;
+              hitX = closestX;
+              hitY = closestY;
+
+              if (distSq === 0) {
+                // Ball center ended up inside the solid block: push out along nearest edge
+                const penLeft = ball.x - s.x;
+                const penRight = s.x + s.w - ball.x;
+                const penTop = ball.y - s.y;
+                const penBottom = s.y + s.h - ball.y;
+                const minPen = Math.min(penLeft, penRight, penTop, penBottom);
+
+                if (minPen === penLeft) {
+                  ball.x = s.x - ball.r - 0.5;
+                  ball.vx = -Math.abs(ball.vx);
+                  hitX = s.x;
+                  hitY = clamp(ball.y, s.y, s.y + s.h);
+                  normalX = -1;
+                  normalY = 0;
+                } else if (minPen === penRight) {
+                  ball.x = s.x + s.w + ball.r + 0.5;
+                  ball.vx = Math.abs(ball.vx);
+                  hitX = s.x + s.w;
+                  hitY = clamp(ball.y, s.y, s.y + s.h);
+                  normalX = 1;
+                  normalY = 0;
+                } else if (minPen === penTop) {
+                  ball.y = s.y - ball.r - 0.5;
+                  ball.vy = -Math.abs(ball.vy);
+                  hitX = clamp(ball.x, s.x, s.x + s.w);
+                  hitY = s.y;
+                  normalX = 0;
+                  normalY = -1;
+                } else {
+                  ball.y = s.y + s.h + ball.r + 0.5;
+                  ball.vy = Math.abs(ball.vy);
+                  hitX = clamp(ball.x, s.x, s.x + s.w);
+                  hitY = s.y + s.h;
+                  normalX = 0;
+                  normalY = 1;
+                }
+              } else {
+                const dist = Math.sqrt(distSq);
+                normalX = dx / dist;
+                normalY = dy / dist;
+
+                // Push ball cleanly outside the solid block
+                ball.x = closestX + normalX * (ball.r + 0.5);
+                ball.y = closestY + normalY * (ball.r + 0.5);
+
+                // Reflect velocity across contact normal if moving into the block
+                const dot = ball.vx * normalX + ball.vy * normalY;
+                if (dot < 0) {
+                  ball.vx -= 2 * dot * normalX;
+                  ball.vy -= 2 * dot * normalY;
+                }
+              }
+            }
+          }
+
+          if (collided) {
+            // Re-clamp against viewport walls in case a solid block sits flush with an edge
+            if (ball.x - ball.r < 0) {
+              ball.x = ball.r;
+              ball.vx = Math.abs(ball.vx);
+            } else if (ball.x + ball.r > this.width) {
+              ball.x = this.width - ball.r;
+              ball.vx = -Math.abs(ball.vx);
+            }
+            if (ball.y - ball.r < HUD_HEIGHT) {
+              ball.y = HUD_HEIGHT + ball.r;
+              ball.vy = Math.abs(ball.vy);
+            }
+
+            this.enforceMinVerticalVelocity(ball);
+
+            s.hitFlash = 1;
+            s.lastHitX = hitX;
+            s.lastHitY = hitY;
+            s.lastHitAge = 0;
+            this.spawnSolidImpactParticles(hitX, hitY, normalX, normalY);
+            this.sound.playSolidBlock();
+          }
+        }
+
         // Block collisions
         let primaryHit: { block: CharBlock; dx: number; dy: number; distSq: number } | null =
           null;
         const hitBlocks: CharBlock[] = [];
-        const rSq = ball.r * ball.r;
 
         for (let i = 0; i < this.blocks.length; i++) {
           const b = this.blocks[i];
@@ -2649,6 +3002,183 @@ class TextBreakoutGame {
     ctx.closePath();
   }
 
+  private drawRoundedRectCorners(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    radii: [number, number, number, number],
+  ): void {
+    const maxR = Math.min(w / 2, h / 2);
+    const tl = clamp(radii[0], 0, maxR);
+    const tr = clamp(radii[1], 0, maxR);
+    const br = clamp(radii[2], 0, maxR);
+    const bl = clamp(radii[3], 0, maxR);
+
+    ctx.beginPath();
+    ctx.moveTo(x + tl, y);
+    ctx.lineTo(x + w - tr, y);
+    if (tr > 0) ctx.arcTo(x + w, y, x + w, y + tr, tr);
+    ctx.lineTo(x + w, y + h - br);
+    if (br > 0) ctx.arcTo(x + w, y + h, x + w - br, y + h, br);
+    ctx.lineTo(x + bl, y + h);
+    if (bl > 0) ctx.arcTo(x, y + h, x, y + h - bl, bl);
+    ctx.lineTo(x, y + tl);
+    if (tl > 0) ctx.arcTo(x, y, x + tl, y, tl);
+    ctx.closePath();
+  }
+
+  private drawSolidBlock(
+    ctx: CanvasRenderingContext2D,
+    s: SolidBlock,
+    isDark: boolean,
+    scanY: number | null,
+  ): void {
+    if (s.w <= 0 || s.h <= 0) return;
+
+    const flash = s.hitFlash;
+    const pulse = 0.88 + 0.12 * Math.sin(this.elapsedTime * 3.2);
+    const [tl, tr, br, bl] = s.radii;
+
+    ctx.save();
+
+    // 1. Contrast backing halo so the hitbox frame stands out over both bright and dark images
+    ctx.shadowColor = isDark
+      ? `rgba(56, 189, 248, ${(0.34 * pulse + flash * 0.5).toFixed(3)})`
+      : `rgba(2, 132, 199, ${(0.28 * pulse + flash * 0.45).toFixed(3)})`;
+    ctx.shadowBlur = 10 + flash * 12;
+    ctx.strokeStyle = isDark ? 'rgba(9, 9, 11, 0.9)' : 'rgba(255, 255, 255, 0.92)';
+    ctx.lineWidth = 5.5;
+    this.drawRoundedRectCorners(ctx, s.x, s.y, s.w, s.h, s.radii);
+    ctx.stroke();
+
+    // 2. Primary solid hitbox frame directly along the collision boundary
+    ctx.shadowColor = 'transparent';
+    ctx.strokeStyle =
+      flash > 0.15
+        ? isDark
+          ? '#e0f2fe'
+          : '#0ea5e9'
+        : isDark
+          ? `rgba(56, 189, 248, ${(0.92 * pulse).toFixed(3)})`
+          : `rgba(2, 132, 199, ${(0.94 * pulse).toFixed(3)})`;
+    ctx.lineWidth = 2.5 + flash * 0.9;
+    this.drawRoundedRectCorners(ctx, s.x, s.y, s.w, s.h, s.radii);
+    ctx.stroke();
+
+    // 3. Crisp inner specular rim for metallic/shield depth
+    if (s.w > 8 && s.h > 8) {
+      const innerRadii: [number, number, number, number] = [
+        Math.max(0, tl - 2),
+        Math.max(0, tr - 2),
+        Math.max(0, br - 2),
+        Math.max(0, bl - 2),
+      ];
+      ctx.strokeStyle = isDark
+        ? `rgba(224, 242, 254, ${(0.45 + flash * 0.5).toFixed(3)})`
+        : `rgba(186, 230, 253, ${(0.75 + flash * 0.25).toFixed(3)})`;
+      ctx.lineWidth = 1;
+      this.drawRoundedRectCorners(ctx, s.x + 2, s.y + 2, s.w - 4, s.h - 4, innerRadii);
+      ctx.stroke();
+    }
+
+    // 4. Subtle inner flash tint when struck by a ball
+    if (flash > 0.02) {
+      ctx.fillStyle = isDark
+        ? `rgba(125, 211, 252, ${(flash * 0.16).toFixed(3)})`
+        : `rgba(56, 189, 248, ${(flash * 0.14).toFixed(3)})`;
+      this.drawRoundedRectCorners(ctx, s.x, s.y, s.w, s.h, s.radii);
+      ctx.fill();
+    }
+
+    // 5. Emphasized corner brackets following each corner radius to signal a solid collider
+    const arm = Math.min(14, s.w * 0.22, s.h * 0.22);
+    if (arm >= 5) {
+      ctx.strokeStyle =
+        flash > 0.2 ? '#ffffff' : isDark ? '#7dd3fc' : '#0369a1';
+      ctx.lineWidth = 3.5;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      // Top-left
+      const tlArmX = Math.min(s.w / 2, Math.max(tl + 3, arm));
+      const tlArmY = Math.min(s.h / 2, Math.max(tl + 3, arm));
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.y + tlArmY);
+      ctx.lineTo(s.x, s.y + tl);
+      if (tl > 0) ctx.arcTo(s.x, s.y, s.x + tl, s.y, tl);
+      ctx.lineTo(s.x + tlArmX, s.y);
+      ctx.stroke();
+
+      // Top-right
+      const trArmX = Math.min(s.w / 2, Math.max(tr + 3, arm));
+      const trArmY = Math.min(s.h / 2, Math.max(tr + 3, arm));
+      ctx.beginPath();
+      ctx.moveTo(s.x + s.w - trArmX, s.y);
+      ctx.lineTo(s.x + s.w - tr, s.y);
+      if (tr > 0) ctx.arcTo(s.x + s.w, s.y, s.x + s.w, s.y + tr, tr);
+      ctx.lineTo(s.x + s.w, s.y + trArmY);
+      ctx.stroke();
+
+      // Bottom-right
+      const brArmX = Math.min(s.w / 2, Math.max(br + 3, arm));
+      const brArmY = Math.min(s.h / 2, Math.max(br + 3, arm));
+      ctx.beginPath();
+      ctx.moveTo(s.x + s.w, s.y + s.h - brArmY);
+      ctx.lineTo(s.x + s.w, s.y + s.h - br);
+      if (br > 0) ctx.arcTo(s.x + s.w, s.y + s.h, s.x + s.w - br, s.y + s.h, br);
+      ctx.lineTo(s.x + s.w - brArmX, s.y + s.h);
+      ctx.stroke();
+
+      // Bottom-left
+      const blArmX = Math.min(s.w / 2, Math.max(bl + 3, arm));
+      const blArmY = Math.min(s.h / 2, Math.max(bl + 3, arm));
+      ctx.beginPath();
+      ctx.moveTo(s.x + blArmX, s.y + s.h);
+      ctx.lineTo(s.x + bl, s.y + s.h);
+      if (bl > 0) ctx.arcTo(s.x, s.y + s.h, s.x, s.y + s.h - bl, bl);
+      ctx.lineTo(s.x, s.y + s.h - blArmY);
+      ctx.stroke();
+    }
+
+    // 6. Opening scan pass highlight
+    if (scanY !== null && scanY >= s.y && scanY <= s.y + s.h) {
+      ctx.save();
+      this.drawRoundedRectCorners(ctx, s.x, s.y, s.w, s.h, s.radii);
+      ctx.clip();
+      const bandGrad = ctx.createLinearGradient(0, scanY - 28, 0, scanY + 28);
+      bandGrad.addColorStop(0, 'rgba(56, 189, 248, 0)');
+      bandGrad.addColorStop(0.5, isDark ? 'rgba(186, 230, 253, 0.3)' : 'rgba(14, 165, 233, 0.22)');
+      bandGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = bandGrad;
+      ctx.fillRect(s.x, scanY - 28, s.w, 56);
+      ctx.restore();
+    }
+
+    // 7. Localized impact ripple on the exact point of frame collision
+    if (s.lastHitAge < 0.32) {
+      const t = clamp(s.lastHitAge / 0.32, 0, 1);
+      const alpha = 1 - t;
+      const ringR = 4 + t * 20;
+
+      ctx.strokeStyle = isDark
+        ? `rgba(224, 242, 254, ${(alpha * 0.9).toFixed(3)})`
+        : `rgba(14, 165, 233, ${(alpha * 0.9).toFixed(3)})`;
+      ctx.lineWidth = 2.2 * alpha + 0.6;
+      ctx.beginPath();
+      ctx.arc(s.lastHitX, s.lastHitY, ringR, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = `rgba(255, 255, 255, ${(alpha * 0.85).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(s.lastHitX, s.lastHitY, 3.5 * alpha + 1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
   private drawPowerUpItem(ctx: CanvasRenderingContext2D, item: PowerUpItem): void {
     const spec = POWERUP_SPECS[item.type];
     const left = item.x - item.w / 2;
@@ -2770,11 +3300,13 @@ class TextBreakoutGame {
     const blinkPhase = Math.sin(this.elapsedTime * 16) > 0;
 
     const blockZoneBottom = this.getBlockZoneBottom();
+    const scanY =
+      this.scanTime > 0
+        ? HUD_HEIGHT + (1 - this.scanTime / 0.55) * (blockZoneBottom - HUD_HEIGHT)
+        : null;
 
     // Opening scan effect: briefly highlight detected character blocks
-    if (this.scanTime > 0 && this.blocks.length > 0) {
-      const progress = 1 - this.scanTime / 0.55;
-      const scanY = HUD_HEIGHT + progress * (blockZoneBottom - HUD_HEIGHT);
+    if (scanY !== null && this.blocks.length > 0) {
       const band = 90;
 
       ctx.save();
@@ -2791,6 +3323,13 @@ class TextBreakoutGame {
         }
       }
       ctx.restore();
+    }
+
+    // Indestructible solid blocks (e.g. images) — highlighted outer frame only while breakout mode is active
+    if (this.phase !== 'empty' && this.solidBlocks.length > 0) {
+      for (const s of this.solidBlocks) {
+        this.drawSolidBlock(ctx, s, isDark, scanY);
+      }
     }
 
     // Block hit-zone boundary line (characters above this line are breakable blocks)
