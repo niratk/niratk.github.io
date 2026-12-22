@@ -51,7 +51,7 @@ function applyDisplaySize(
 
 export function initImageLightbox(
   dialogId = 'image-lightbox',
-  containerSelector = '.prose-content',
+  containerSelector = '[data-lightbox-scope], .prose-content',
 ): void {
   const dialog = document.getElementById(dialogId) as HTMLDialogElement | null;
   if (!dialog || dialog.dataset.initialized === 'true') return;
@@ -59,13 +59,20 @@ export function initImageLightbox(
   const modalImg = dialog.querySelector<HTMLImageElement>('[data-lightbox-image]');
   const captionEl = dialog.querySelector<HTMLElement>('[data-lightbox-caption]');
   const closeBtn = dialog.querySelector<HTMLButtonElement>('[data-lightbox-close]');
-  const container = document.querySelector<HTMLElement>(containerSelector);
+  const containers = Array.from(document.querySelectorAll<HTMLElement>(containerSelector));
 
-  if (!modalImg || !captionEl || !closeBtn || !container) return;
+  if (!modalImg || !captionEl || !closeBtn || containers.length === 0) return;
 
-  const images = Array.from(container.querySelectorAll<HTMLImageElement>(ZOOMABLE_SELECTOR)).filter(
-    (img) => !img.closest('a') && !img.closest('[data-no-zoom]'),
-  );
+  const imageSet = new Set<HTMLImageElement>();
+  for (const container of containers) {
+    for (const img of container.querySelectorAll<HTMLImageElement>(ZOOMABLE_SELECTOR)) {
+      if (!img.closest('a') && !img.closest('[data-no-zoom]')) {
+        imageSet.add(img);
+      }
+    }
+  }
+
+  const images = Array.from(imageSet);
 
   if (images.length === 0) return;
 
@@ -169,14 +176,15 @@ export function initImageLightbox(
     activeTrigger = sourceImg;
     activeSrc = src;
 
-    const altText = sourceImg.alt.trim();
-    const hasCaption = altText.length > 0;
+    const captionText =
+      sourceImg.dataset.lightboxCaption?.trim() || sourceImg.alt.trim();
+    const hasCaption = captionText.length > 0;
 
     modalImg.src = src;
     modalImg.alt = sourceImg.alt;
 
     if (hasCaption) {
-      captionEl.textContent = altText;
+      captionEl.textContent = captionText;
       captionEl.hidden = false;
     } else {
       captionEl.textContent = '';
@@ -213,12 +221,12 @@ export function initImageLightbox(
   };
 
   for (const img of images) {
-    const altText = img.alt.trim();
+    const labelText = img.dataset.lightboxCaption?.trim() || img.alt.trim();
     img.dataset.zoomable = 'true';
     img.tabIndex = 0;
     img.setAttribute('role', 'button');
     img.setAttribute('aria-haspopup', 'dialog');
-    img.setAttribute('aria-label', altText ? `画像を拡大表示: ${altText}` : '画像を拡大表示');
+    img.setAttribute('aria-label', labelText ? `画像を拡大表示: ${labelText}` : '画像を拡大表示');
 
     img.addEventListener('click', () => {
       open(img);

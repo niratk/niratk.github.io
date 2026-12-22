@@ -1,4 +1,5 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
+import { selectTopItems, type TopDisplayItem } from '@/utils/featured';
 
 export type BlogPost = CollectionEntry<'blog'>;
 
@@ -16,6 +17,14 @@ export async function getPublishedPosts(): Promise<BlogPost[]> {
   return posts.sort(
     (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
   );
+}
+
+export function getTopPosts(
+  posts: BlogPost[],
+  limit = 3,
+  maxPinned = 2,
+): TopDisplayItem<BlogPost>[] {
+  return selectTopItems(posts, limit, maxPinned);
 }
 
 export function slugifyTag(tag: string): string {

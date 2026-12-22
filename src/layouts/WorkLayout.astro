@@ -1,0 +1,244 @@
+---
+import 'katex/dist/katex.min.css';
+import type { MarkdownHeading } from 'astro';
+import { Image } from 'astro:assets';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import ImageLightbox from '@/components/ImageLightbox.astro';
+import TableOfContents from '@/components/TableOfContents.astro';
+import { isExternalUrl, type WorkEntry } from '@/utils/works';
+
+interface Props {
+  work: WorkEntry;
+  headings: MarkdownHeading[];
+  prevWork?: WorkEntry;
+  nextWork?: WorkEntry;
+}
+
+const { work, headings, prevWork, nextWork } = Astro.props;
+const {
+  title,
+  summary,
+  category,
+  period,
+  status,
+  role,
+  tech,
+  cover,
+  coverAlt,
+  gallery,
+  links,
+  draft,
+} = work.data;
+
+const effectiveHeadings: MarkdownHeading[] = [
+  ...headings,
+  ...(gallery.length > 0
+    ? [{ depth: 2, slug: 'screenshots', text: 'Screenshots' }]
+    : []),
+];
+const hasToc = effectiveHeadings.some((h) => h.depth === 2 || h.depth === 3);
+const hasBody = Boolean(work.body?.trim());
+---
+
+<BaseLayout title={title} description={summary}>
+  <div class="mb-8">
+    <a
+      href="/works"
+      class="inline-flex items-center gap-1.5 text-sm text-zinc-500 transition-colors hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
+    >
+      <span aria-hidden="true">&larr;</span>
+      <span>Back to Works</span>
+    </a>
+  </div>
+
+  <div class:list={[hasToc ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_210px] lg:gap-12' : '']}>
+    <article class="min-w-0" data-lightbox-scope>
+      <header class="mb-10 border-b border-zinc-200 pb-8 dark:border-zinc-800">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-zinc-500 dark:text-zinc-400">
+          <span
+            class="rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-0.5 text-xs font-medium text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300"
+          >
+            {category}
+          </span>
+          <span class="font-mono text-xs">{period}</span>
+          {
+            status && (
+              <>
+                <span aria-hidden="true">&middot;</span>
+                <span class="text-xs">{status}</span>
+              </>
+            )
+          }
+          {
+            draft && (
+              <span class="rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                Draft
+              </span>
+            )
+          }
+        </div>
+
+        <h1 class="mt-3 text-3xl font-bold tracking-tight text-zinc-950 sm:text-4xl dark:text-zinc-50">
+          {title}
+        </h1>
+
+        <p class="mt-4 text-base leading-relaxed text-zinc-600 dark:text-zinc-400">
+          {summary}
+        </p>
+
+        {
+          role && (
+            <p class="mt-4 text-sm text-zinc-600 dark:text-zinc-400">
+              <span class="font-medium text-zinc-900 dark:text-zinc-100">Role:</span>{' '}
+              {role}
+            </p>
+          )
+        }
+
+        {
+          tech.length > 0 && (
+            <div class="mt-5 flex flex-wrap gap-2">
+              {tech.map((item) => (
+                <span class="rounded-full border border-zinc-200 bg-zinc-50 px-3 py-0.5 text-xs font-medium text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
+                  {item}
+                </span>
+              ))}
+            </div>
+          )
+        }
+
+        {
+          links.length > 0 && (
+            <div class="mt-6 flex flex-wrap items-center gap-2.5">
+              {links.map((link, index) => {
+                const external = isExternalUrl(link.url);
+                return (
+                  <a
+                    href={link.url}
+                    target={external ? '_blank' : undefined}
+                    rel={external ? 'noopener noreferrer' : undefined}
+                    class:list={[
+                      'inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors',
+                      index === 0
+                        ? 'bg-zinc-950 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200'
+                        : 'border border-zinc-200 bg-white text-zinc-900 hover:border-zinc-300 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:hover:border-zinc-700 dark:hover:bg-zinc-900',
+                    ]}
+                  >
+                    <span>{link.label}</span>
+                    <span aria-hidden="true">{external ? '↗' : '→'}</span>
+                  </a>
+                );
+              })}
+            </div>
+          )
+        }
+      </header>
+
+      <TableOfContents headings={effectiveHeadings} variant="mobile" />
+
+      {
+        cover && (
+          <figure class="mb-10">
+            <Image
+              src={cover}
+              alt={coverAlt ?? title}
+              data-lightbox-caption={coverAlt ?? title}
+              class="w-full rounded-2xl border border-zinc-200 bg-zinc-50 object-cover dark:border-zinc-800 dark:bg-zinc-900"
+            />
+          </figure>
+        )
+      }
+
+      {
+        hasBody && (
+          <div class="prose-content">
+            <slot />
+          </div>
+        )
+      }
+
+      {
+        gallery.length > 0 && (
+          <section class={hasBody ? 'mt-12 border-t border-zinc-200 pt-10 dark:border-zinc-800' : ''}>
+            <h2
+              id="screenshots"
+              class="mb-5 scroll-mt-24 text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50"
+            >
+              Screenshots
+            </h2>
+            <div
+              class:list={[
+                'grid gap-5',
+                gallery.length > 1 ? 'sm:grid-cols-2' : 'grid-cols-1',
+              ]}
+            >
+              {gallery.map((item, idx) => {
+                const altText = item.alt ?? item.caption ?? `${title} screenshot ${idx + 1}`;
+                return (
+                  <figure class="overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50/50 dark:border-zinc-800 dark:bg-zinc-900/40">
+                    <Image
+                      src={item.image}
+                      alt={altText}
+                      data-lightbox-caption={item.caption ?? altText}
+                      class="aspect-video w-full object-cover"
+                      loading="lazy"
+                    />
+                    {item.caption && (
+                      <figcaption class="border-t border-zinc-200/80 px-3.5 py-2.5 text-xs leading-relaxed text-zinc-600 dark:border-zinc-800/80 dark:text-zinc-400">
+                        {item.caption}
+                      </figcaption>
+                    )}
+                  </figure>
+                );
+              })}
+            </div>
+          </section>
+        )
+      }
+
+      {
+        (prevWork || nextWork) && (
+          <nav
+            aria-label="Work navigation"
+            class="mt-14 grid gap-4 border-t border-zinc-200 pt-8 sm:grid-cols-2 dark:border-zinc-800"
+          >
+            <div>
+              {prevWork && (
+                <a
+                  href={`/works/${prevWork.id}`}
+                  class="group block rounded-xl border border-zinc-200 p-4 transition-colors hover:border-zinc-300 hover:bg-zinc-50/70 dark:border-zinc-800 dark:hover:border-zinc-700 dark:hover:bg-zinc-900/50"
+                >
+                  <span class="text-xs text-zinc-500 dark:text-zinc-400">
+                    &larr; Newer work
+                  </span>
+                  <p class="mt-1 font-medium text-zinc-900 group-hover:text-zinc-700 dark:text-zinc-100 dark:group-hover:text-zinc-300">
+                    {prevWork.data.title}
+                  </p>
+                </a>
+              )}
+            </div>
+            <div>
+              {nextWork && (
+                <a
+                  href={`/works/${nextWork.id}`}
+                  class="group block rounded-xl border border-zinc-200 p-4 text-right transition-colors hover:border-zinc-300 hover:bg-zinc-50/70 dark:border-zinc-800 dark:hover:border-zinc-700 dark:hover:bg-zinc-900/50"
+                >
+                  <span class="text-xs text-zinc-500 dark:text-zinc-400">
+                    Older work &rarr;
+                  </span>
+                  <p class="mt-1 font-medium text-zinc-900 group-hover:text-zinc-700 dark:text-zinc-100 dark:group-hover:text-zinc-300">
+                    {nextWork.data.title}
+                  </p>
+                </a>
+              )}
+            </div>
+          </nav>
+        )
+      }
+    </article>
+
+    <TableOfContents headings={effectiveHeadings} variant="sidebar" />
+  </div>
+
+  <ImageLightbox />
+</BaseLayout>
