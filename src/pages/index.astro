@@ -1,11 +1,15 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import PostCard from "@/components/PostCard.astro";
+import WorkCard from "@/components/WorkCard.astro";
 import { FOCUS_AREAS, SITE, SOCIAL_LINKS } from "@/data/site";
-import { getPublishedPosts } from "@/utils/blog";
+import { getPublishedPosts, getTopPosts } from "@/utils/blog";
+import { getPublishedWorks, getTopWorks } from "@/utils/works";
 
 const posts = await getPublishedPosts();
-const recentPosts = posts.slice(0, 3);
+const topPosts = getTopPosts(posts, 3, 2);
+const works = await getPublishedWorks();
+const topWorks = getTopWorks(works, 3, 2);
 ---
 
 <BaseLayout description={SITE.description}>
@@ -31,6 +35,12 @@ const recentPosts = posts.slice(0, 3);
       >
         <span>Read Blog</span>
         <span aria-hidden="true">&rarr;</span>
+      </a>
+      <a
+        href="/works"
+        class="inline-flex items-center rounded-lg border border-zinc-200 bg-white px-4 py-2.5 text-sm font-medium text-zinc-900 transition-colors hover:border-zinc-300 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:hover:border-zinc-700 dark:hover:bg-zinc-900"
+      >
+        Works
       </a>
       <a
         href="/about"
@@ -73,6 +83,29 @@ const recentPosts = posts.slice(0, 3);
     </div>
   </section>
 
+  <!-- Selected Works -->
+  {topWorks.length > 0 && (
+    <section class="border-t border-zinc-200/80 py-14 dark:border-zinc-800/80">
+      <div class="flex items-center justify-between gap-4">
+        <h2 class="text-sm font-semibold tracking-wider text-zinc-500 uppercase dark:text-zinc-400">
+          Works
+        </h2>
+        <a
+          href="/works"
+          class="text-sm font-medium text-zinc-600 transition-colors hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
+        >
+          View all &rarr;
+        </a>
+      </div>
+
+      <div class="mt-6 grid gap-5 sm:grid-cols-2 md:grid-cols-3">
+        {topWorks.map(({ item: work, pinned }) => (
+          <WorkCard work={work} pinned={pinned} />
+        ))}
+      </div>
+    </section>
+  )}
+
   <!-- Recent Posts -->
   <section class="border-t border-zinc-200/80 pt-14 dark:border-zinc-800/80">
     <div class="flex items-center justify-between gap-4">
@@ -87,10 +120,10 @@ const recentPosts = posts.slice(0, 3);
       </a>
     </div>
 
-    {recentPosts.length > 0 ? (
+    {topPosts.length > 0 ? (
       <div class="mt-6 grid gap-4">
-        {recentPosts.map((post) => (
-          <PostCard post={post} />
+        {topPosts.map(({ item: post, pinned }) => (
+          <PostCard post={post} pinned={pinned} />
         ))}
       </div>
     ) : (

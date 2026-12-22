@@ -1,0 +1,36 @@
+---
+import { render } from 'astro:content';
+import WorkLayout from '@/layouts/WorkLayout.astro';
+import { getPublishedWorks, type WorkEntry } from '@/utils/works';
+
+export async function getStaticPaths() {
+  const works = await getPublishedWorks();
+
+  return works.map((work, index) => ({
+    params: { id: work.id },
+    props: {
+      work,
+      prevWork: index > 0 ? works[index - 1] : undefined,
+      nextWork: index < works.length - 1 ? works[index + 1] : undefined,
+    },
+  }));
+}
+
+interface Props {
+  work: WorkEntry;
+  prevWork?: WorkEntry;
+  nextWork?: WorkEntry;
+}
+
+const { work, prevWork, nextWork } = Astro.props;
+const { Content, headings } = await render(work);
+---
+
+<WorkLayout
+  work={work}
+  headings={headings}
+  prevWork={prevWork}
+  nextWork={nextWork}
+>
+  <Content />
+</WorkLayout>
