@@ -1,0 +1,326 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 820" width="1440" height="820">
+  <defs>
+    <style>
+      .sans { font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Segoe UI", sans-serif; }
+      .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+
+      .title      { font-size: 24px; font-weight: 800; fill: #0F172A; }
+      .subtitle   { font-size: 13px; font-weight: 500; fill: #64748B; }
+      .stage-lbl  { font-size: 12px; font-weight: 700; fill: #FFFFFF; text-anchor: middle; }
+      .zone-lbl   { font-size: 15px; font-weight: 800; }
+      .box-title  { font-size: 14px; font-weight: 700; fill: #0F172A; text-anchor: middle; }
+      .box-sub    { font-size: 11.5px; font-weight: 500; fill: #475569; text-anchor: middle; }
+      .wire-lbl   { font-size: 11px; font-weight: 700; }
+      .legend-lbl { font-size: 12px; font-weight: 600; fill: #334155; }
+    </style>
+
+    <filter id="shadow" x="-4%" y="-4%" width="108%" height="110%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+    <filter id="card" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#0F172A" flood-opacity="0.05"/>
+    </filter>
+
+    <marker id="a-data" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#334155"/>
+    </marker>
+    <marker id="a-wb" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#D97706"/>
+    </marker>
+    <marker id="a-com" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#7C3AED"/>
+    </marker>
+    <marker id="a-br" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#DC2626"/>
+    </marker>
+  </defs>
+
+  <!-- Background -->
+  <rect x="0" y="0" width="1440" height="820" fill="#F8FAFC"/>
+
+  <!-- Header -->
+  <rect x="0" y="0" width="1440" height="72" fill="#FFFFFF"/>
+  <line x1="0" y1="72" x2="1440" y2="72" stroke="#E2E8F0" stroke-width="1.5"/>
+  <rect x="28" y="16" width="6" height="40" rx="3" fill="#2563EB"/>
+  <text x="46" y="38" class="sans title">Out-of-Order Superscalar Processor</text>
+  <text x="46" y="57" class="sans subtitle">2-Way Fetch / Rename / Commit  ・  4-Way Issue / Execute  ・  32-bit Custom ISA (80 MHz)</text>
+
+  <!-- Stage Header Pills -->
+  <g transform="translate(0, 86)">
+    <rect x="28"   y="0" width="236" height="26" rx="13" fill="#2563EB"/>
+    <text x="146"  y="17" class="sans stage-lbl">1. Frontend (Fetch)</text>
+
+    <rect x="292"  y="0" width="236" height="26" rx="13" fill="#059669"/>
+    <text x="410"  y="17" class="sans stage-lbl">2. Decode / Rename</text>
+
+    <rect x="556"  y="0" width="236" height="26" rx="13" fill="#D97706"/>
+    <text x="674"  y="17" class="sans stage-lbl">3. Issue Queue (IQ)</text>
+
+    <rect x="820"  y="0" width="212" height="26" rx="13" fill="#B45309"/>
+    <text x="926"  y="17" class="sans stage-lbl">4. Reg Read (PRF)</text>
+
+    <rect x="1060" y="0" width="352" height="26" rx="13" fill="#E11D48"/>
+    <text x="1236" y="17" class="sans stage-lbl">5. Execute (4-Way EU)</text>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- 1. FRONTEND                                                           -->
+  <!-- ===================================================================== -->
+  <g filter="url(#shadow)">
+    <rect x="28" y="142" width="236" height="352" rx="14" fill="#EFF6FF" stroke="#3B82F6" stroke-width="1.8"/>
+  </g>
+  <text x="46" y="170" class="sans zone-lbl" fill="#1D4ED8">Frontend</text>
+  <text x="248" y="170" class="mono wire-lbl" text-anchor="end" fill="#64748B">2-Way</text>
+
+  <rect x="46" y="188" width="200" height="78" rx="10" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1.4" filter="url(#card)"/>
+  <text x="146" y="216" class="sans box-title">分岐予測器</text>
+  <text x="146" y="236" class="sans box-sub">BTB / GShare / RAS</text>
+  <text x="146" y="254" class="sans box-sub">投機分岐 最大 8 本</text>
+
+  <rect x="46" y="286" width="200" height="72" rx="10" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1.4" filter="url(#card)"/>
+  <text x="146" y="314" class="sans box-title">命令フェッチ (F0 / F1)</text>
+  <text x="146" y="336" class="sans box-sub">PC生成・分岐検査・タグ割当</text>
+
+  <rect x="46" y="378" width="200" height="96" rx="10" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.6" filter="url(#card)"/>
+  <text x="146" y="408" class="sans box-title">Fetch Queue &amp; FTQ</text>
+  <text x="146" y="430" class="sans box-sub">FetchQ (32) : 命令バッファ</text>
+  <text x="146" y="450" class="sans box-sub">FTQ (32) : 分岐情報保持</text>
+
+  <!-- ===================================================================== -->
+  <!-- 2. DECODE / RENAME / DISPATCH                                         -->
+  <!-- ===================================================================== -->
+  <g filter="url(#shadow)">
+    <rect x="292" y="142" width="236" height="352" rx="14" fill="#ECFDF5" stroke="#10B981" stroke-width="1.8"/>
+  </g>
+  <text x="310" y="170" class="sans zone-lbl" fill="#047857">Decode &amp; Rename</text>
+  <text x="512" y="170" class="mono wire-lbl" text-anchor="end" fill="#64748B">2-Way</text>
+
+  <rect x="310" y="188" width="200" height="76" rx="10" fill="#FFFFFF" stroke="#6EE7B7" stroke-width="1.4" filter="url(#card)"/>
+  <text x="410" y="218" class="sans box-title">命令デコーダ</text>
+  <text x="410" y="240" class="sans box-sub">命令種別・EU/FU 振分け</text>
+
+  <rect x="310" y="284" width="200" height="92" rx="10" fill="#FFFFFF" stroke="#10B981" stroke-width="1.5" filter="url(#card)"/>
+  <text x="410" y="314" class="sans box-title">レジスタリネーム</text>
+  <text x="410" y="336" class="sans box-sub">RMT (64 論理 → 物理)</text>
+  <text x="410" y="356" class="sans box-sub">FreeList (INT 64 / FP 64)</text>
+
+  <rect x="310" y="396" width="200" height="78" rx="10" fill="#D1FAE5" stroke="#059669" stroke-width="1.5" filter="url(#card)"/>
+  <text x="410" y="426" class="sans box-title" fill="#065F46">ディスパッチ</text>
+  <text x="410" y="448" class="sans box-sub">IQ・ROB・LSU へ同時投入</text>
+
+  <!-- ===================================================================== -->
+  <!-- 3. ISSUE QUEUES (IQ)                                                  -->
+  <!-- ===================================================================== -->
+  <g filter="url(#shadow)">
+    <rect x="556" y="142" width="236" height="352" rx="14" fill="#FFFBEB" stroke="#F59E0B" stroke-width="1.8"/>
+  </g>
+  <text x="574" y="170" class="sans zone-lbl" fill="#B45309">Issue Queues</text>
+  <text x="776" y="170" class="mono wire-lbl" text-anchor="end" fill="#64748B">OoO発行</text>
+
+  <rect x="574" y="190" width="200" height="84" rx="10" fill="#FFFFFF" stroke="#F59E0B" stroke-width="1.5" filter="url(#card)"/>
+  <text x="674" y="220" class="sans box-title">IQ_I (16 ent)</text>
+  <text x="674" y="242" class="sans box-sub">整数演算・整数分岐</text>
+  <text x="674" y="260" class="mono box-sub" fill="#B45309">1-Way Issue</text>
+
+  <rect x="574" y="292" width="200" height="84" rx="10" fill="#FFFFFF" stroke="#F59E0B" stroke-width="1.5" filter="url(#card)"/>
+  <text x="674" y="322" class="sans box-title">IQ_MEM (16 ent)</text>
+  <text x="674" y="344" class="sans box-sub">Load / Store (STA・STD)</text>
+  <text x="674" y="362" class="mono box-sub" fill="#B45309">1-Way Issue</text>
+
+  <rect x="574" y="394" width="200" height="84" rx="10" fill="#FFFFFF" stroke="#F59E0B" stroke-width="1.5" filter="url(#card)"/>
+  <text x="674" y="424" class="sans box-title">IQ_F (8 ent)</text>
+  <text x="674" y="446" class="sans box-sub">浮動小数点・FP分岐</text>
+  <text x="674" y="464" class="mono box-sub" fill="#B45309">2-Way Issue</text>
+
+  <!-- ===================================================================== -->
+  <!-- 4. PHYSICAL REGISTER FILE (PRF)                                       -->
+  <!-- ===================================================================== -->
+  <g filter="url(#shadow)">
+    <rect x="820" y="142" width="212" height="352" rx="14" fill="#FFFBEB" stroke="#D97706" stroke-width="1.8"/>
+  </g>
+  <text x="838" y="170" class="sans zone-lbl" fill="#92400E">Physical RF</text>
+
+  <rect x="838" y="190" width="176" height="106" rx="10" fill="#FFFFFF" stroke="#F59E0B" stroke-width="1.5" filter="url(#card)"/>
+  <text x="926" y="226" class="sans box-title">INT PRF</text>
+  <text x="926" y="250" class="sans box-sub">64 × 32-bit</text>
+  <text x="926" y="272" class="mono box-sub" fill="#B45309">5 Read / 3 Write</text>
+
+  <rect x="838" y="314" width="176" height="106" rx="10" fill="#FFFFFF" stroke="#F59E0B" stroke-width="1.5" filter="url(#card)"/>
+  <text x="926" y="350" class="sans box-title">FLOAT PRF</text>
+  <text x="926" y="374" class="sans box-sub">64 × 32-bit</text>
+  <text x="926" y="396" class="mono box-sub" fill="#B45309">5 Read / 3 Write</text>
+
+  <rect x="838" y="434" width="176" height="44" rx="8" fill="#FEF3C7" stroke="#D97706" stroke-width="1.2"/>
+  <text x="926" y="461" class="sans box-sub" fill="#78350F" font-weight="700">WB バイパス回路</text>
+
+  <!-- ===================================================================== -->
+  <!-- 5. EXECUTION UNITS (4-WAY)                                            -->
+  <!-- ===================================================================== -->
+  <g filter="url(#shadow)">
+    <rect x="1060" y="142" width="352" height="352" rx="14" fill="#FFF1F2" stroke="#F43F5E" stroke-width="1.8"/>
+  </g>
+  <text x="1078" y="170" class="sans zone-lbl" fill="#BE123C">Execution Units</text>
+  <text x="1394" y="170" class="mono wire-lbl" text-anchor="end" fill="#BE123C">4-Way 並列</text>
+
+  <rect x="1078" y="188" width="316" height="62" rx="10" fill="#FFFFFF" stroke="#FB7185" stroke-width="1.4" filter="url(#card)"/>
+  <rect x="1078" y="188" width="6" height="62" rx="3" fill="#E11D48"/>
+  <text x="1236" y="214" class="sans box-title">EU0 : 整数 ALU / 整数分岐 (1 cyc)</text>
+  <text x="1236" y="236" class="sans box-sub">ADD, SUB, SRA, BEQ..BGE, JAL, JALR</text>
+
+  <rect x="1078" y="262" width="316" height="62" rx="10" fill="#FFFFFF" stroke="#6366F1" stroke-width="1.4" filter="url(#card)"/>
+  <rect x="1078" y="262" width="6" height="62" rx="3" fill="#4F46E5"/>
+  <text x="1236" y="288" class="sans box-title">EU1 : メモリ / AGU (1 cyc)</text>
+  <text x="1236" y="310" class="sans box-sub">実効アドレス計算 &amp; ストアデータ転送</text>
+
+  <rect x="1078" y="336" width="316" height="62" rx="10" fill="#FFFFFF" stroke="#FB7185" stroke-width="1.4" filter="url(#card)"/>
+  <rect x="1078" y="336" width="6" height="62" rx="3" fill="#E11D48"/>
+  <text x="1236" y="362" class="sans box-title">EU2 : FP 短演算 / FP 分岐 (1 cyc)</text>
+  <text x="1236" y="384" class="sans box-sub">FMUL, FTOI, FLI, FBEQ..FBGE</text>
+
+  <rect x="1078" y="410" width="316" height="64" rx="10" fill="#FFFFFF" stroke="#FB7185" stroke-width="1.4" filter="url(#card)"/>
+  <rect x="1078" y="410" width="6" height="64" rx="3" fill="#E11D48"/>
+  <text x="1236" y="436" class="sans box-title">EU3 : FP 長演算 (2 cyc)</text>
+  <text x="1236" y="458" class="sans box-sub">FADD, FSUB, FDIV, FSQRT, ITOF</text>
+
+  <!-- ===================================================================== -->
+  <!-- LOWER SECTION: MEMORY / ROB / LSU                                     -->
+  <!-- ===================================================================== -->
+
+  <!-- Memory Subsystem (Bottom Left) -->
+  <g filter="url(#shadow)">
+    <rect x="28" y="548" width="440" height="176" rx="14" fill="#F1F5F9" stroke="#64748B" stroke-width="1.8"/>
+  </g>
+  <text x="46" y="576" class="sans zone-lbl" fill="#334155">Memory &amp; I/O</text>
+
+  <rect x="46" y="594" width="124" height="110" rx="10" fill="#FFFFFF" stroke="#64748B" stroke-width="1.4" filter="url(#card)"/>
+  <text x="108" y="636" class="sans box-title">I-MEM</text>
+  <text x="108" y="658" class="sans box-sub">命令メモリ</text>
+  <text x="108" y="676" class="sans box-sub">(1 cyc 同期)</text>
+
+  <rect x="186" y="594" width="124" height="110" rx="10" fill="#FFFFFF" stroke="#64748B" stroke-width="1.4" filter="url(#card)"/>
+  <text x="248" y="636" class="sans box-title">Data Cache</text>
+  <text x="248" y="658" class="sans box-sub">D$ (非ブロッキング)</text>
+  <text x="248" y="676" class="sans box-sub">投機kill対応</text>
+
+  <rect x="326" y="594" width="124" height="110" rx="10" fill="#FFFFFF" stroke="#64748B" stroke-width="1.4" filter="url(#card)"/>
+  <text x="388" y="636" class="sans box-title">DDR2 &amp; I/O</text>
+  <text x="388" y="658" class="sans box-sub">メインメモリ</text>
+  <text x="388" y="676" class="sans box-sub">UART / 7-Seg</text>
+
+  <!-- ROB (Bottom Center) -->
+  <g filter="url(#shadow)">
+    <rect x="498" y="548" width="434" height="176" rx="14" fill="#F5F3FF" stroke="#8B5CF6" stroke-width="1.8"/>
+  </g>
+  <text x="516" y="576" class="sans zone-lbl" fill="#5B21B6">Reorder Buffer (ROB)</text>
+  <text x="914" y="576" class="mono wire-lbl" text-anchor="end" fill="#6D28D9">64 Entries</text>
+
+  <rect x="516" y="594" width="192" height="110" rx="10" fill="#FFFFFF" stroke="#A78BFA" stroke-width="1.4" filter="url(#card)"/>
+  <text x="612" y="628" class="sans box-title">順序管理・完了受付</text>
+  <text x="612" y="652" class="sans box-sub">32行 × 2バンク</text>
+  <text x="612" y="672" class="sans box-sub">全EU / STQ から完了通知</text>
+
+  <rect x="722" y="594" width="192" height="110" rx="10" fill="#FFFFFF" stroke="#7C3AED" stroke-width="1.4" filter="url(#card)"/>
+  <text x="818" y="628" class="sans box-title">2-Way コミット</text>
+  <text x="818" y="652" class="sans box-sub">物理レジスタ解放・予測学習</text>
+  <text x="818" y="672" class="sans box-sub" fill="#DC2626">Load順序違反 → 全Flush</text>
+
+  <!-- LSU (Bottom Right) -->
+  <g filter="url(#shadow)">
+    <rect x="962" y="548" width="450" height="176" rx="14" fill="#EEF2FF" stroke="#6366F1" stroke-width="1.8"/>
+  </g>
+  <text x="980" y="576" class="sans zone-lbl" fill="#3730A3">Load / Store Unit (LSU)</text>
+
+  <rect x="980" y="594" width="130" height="110" rx="10" fill="#FFFFFF" stroke="#818CF8" stroke-width="1.4" filter="url(#card)"/>
+  <text x="1045" y="628" class="sans box-title">LDQ (16)</text>
+  <text x="1045" y="652" class="sans box-sub">投機ロード管理</text>
+  <text x="1045" y="672" class="sans box-sub">順序違反検出</text>
+
+  <rect x="1122" y="594" width="130" height="110" rx="10" fill="#FFFFFF" stroke="#818CF8" stroke-width="1.4" filter="url(#card)"/>
+  <text x="1187" y="628" class="sans box-title">STQ (8)</text>
+  <text x="1187" y="652" class="sans box-sub">コミット後に</text>
+  <text x="1187" y="672" class="sans box-sub">D$ へ書出し</text>
+
+  <rect x="1264" y="594" width="130" height="110" rx="10" fill="#FFFFFF" stroke="#4F46E5" stroke-width="1.4" filter="url(#card)"/>
+  <text x="1329" y="628" class="sans box-title">Fwd / 制御</text>
+  <text x="1329" y="652" class="sans box-sub">ST→LD転送</text>
+  <text x="1329" y="672" class="sans box-sub">D$ 調停・WB</text>
+
+  <!-- ===================================================================== -->
+  <!-- CLEAN ARROWS                                                          -->
+  <!-- ===================================================================== -->
+
+  <!-- 1. I-MEM <-> Frontend -->
+  <path d="M 108 594 L 108 498" fill="none" stroke="#334155" stroke-width="2.4" marker-end="url(#a-data)" marker-start="url(#a-data)"/>
+
+  <!-- 2. Frontend -> Decode/Rename -->
+  <path d="M 264 320 L 288 320" fill="none" stroke="#334155" stroke-width="2.6" marker-end="url(#a-data)"/>
+
+  <!-- 3. Rename/Dispatch -> IQ -->
+  <path d="M 528 320 L 552 320" fill="none" stroke="#334155" stroke-width="2.6" marker-end="url(#a-data)"/>
+
+  <!-- 4. Dispatch -> ROB & LSU -->
+  <path d="M 410 494 L 410 524 L 612 524 L 612 544" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#a-data)"/>
+  <path d="M 612 524 L 1045 524 L 1045 544" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#a-data)"/>
+  <rect x="742" y="514" width="136" height="20" rx="4" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="810" y="528" class="sans wire-lbl" text-anchor="middle" fill="#334155">Dispatch (2-Way)</text>
+
+  <!-- 5. IQ -> PRF (4-Way) -->
+  <path d="M 792 232 L 816 232" fill="none" stroke="#334155" stroke-width="2.4" marker-end="url(#a-data)"/>
+  <path d="M 792 334 L 816 334" fill="none" stroke="#334155" stroke-width="2.4" marker-end="url(#a-data)"/>
+  <path d="M 792 436 L 816 436" fill="none" stroke="#334155" stroke-width="2.4" marker-end="url(#a-data)"/>
+
+  <!-- 6. PRF -> EX (4-Way) -->
+  <path d="M 1032 220 L 1056 220" fill="none" stroke="#334155" stroke-width="2.4" marker-end="url(#a-data)"/>
+  <path d="M 1032 292 L 1056 292" fill="none" stroke="#334155" stroke-width="2.4" marker-end="url(#a-data)"/>
+  <path d="M 1032 366 L 1056 366" fill="none" stroke="#334155" stroke-width="2.4" marker-end="url(#a-data)"/>
+  <path d="M 1032 440 L 1056 440" fill="none" stroke="#334155" stroke-width="2.4" marker-end="url(#a-data)"/>
+
+  <!-- 7. EX (EU1 AGU) -> LSU -->
+  <path d="M 1394 292 L 1424 292 L 1424 522 L 1187 522 L 1187 544" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#a-data)"/>
+  <text x="1312" y="516" class="sans wire-lbl" text-anchor="middle" fill="#334155">アドレス / ストアデータ</text>
+
+  <!-- 8. Writeback & Wakeup Loop (EX + LSU -> PRF & IQ) -->
+  <path d="M 1236 142 L 1236 124 L 926 124 L 926 138" fill="none" stroke="#D97706" stroke-width="2.4" marker-end="url(#a-wb)"/>
+  <path d="M 926 124 L 674 124 L 674 138" fill="none" stroke="#D97706" stroke-width="2" stroke-dasharray="5,3" marker-end="url(#a-wb)"/>
+  <rect x="978" y="114" width="212" height="20" rx="4" fill="#FFFBEB" stroke="#F59E0B"/>
+  <text x="1084" y="128" class="sans wire-lbl" text-anchor="middle" fill="#B45309">Writeback (PRF書戻) &amp; Wakeup</text>
+
+  <!-- LSU -> WB (Load data) & Complete -> ROB -->
+  <path d="M 876 494 L 876 544" fill="none" stroke="#D97706" stroke-width="2.2" marker-end="url(#a-wb)"/>
+  <path d="M 1329 548 L 1329 498" fill="none" stroke="#D97706" stroke-width="2.2" marker-end="url(#a-wb)"/>
+  <text x="1337" y="534" class="sans wire-lbl" fill="#B45309">Load WB</text>
+
+  <!-- 9. ROB <-> LSU (Commit & Violation) -->
+  <path d="M 932 630 L 958 630" fill="none" stroke="#7C3AED" stroke-width="2.2" stroke-dasharray="5,3" marker-end="url(#a-com)"/>
+  <path d="M 962 668 L 936 668" fill="none" stroke="#DC2626" stroke-width="2.2" stroke-dasharray="5,3" marker-end="url(#a-br)"/>
+
+  <!-- 10. LSU <-> D$ <-> DDR2 -->
+  <path d="M 1187 724 L 1187 746 L 248 746 L 248 708" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#a-data)" marker-start="url(#a-data)"/>
+  <path d="M 310 649 L 322 649" fill="none" stroke="#334155" stroke-width="2.2" marker-end="url(#a-data)" marker-start="url(#a-data)"/>
+
+  <!-- 11. Commit Feedback (ROB -> Rename & Frontend) -->
+  <path d="M 556 724 L 556 734 L 484 734 L 484 508 L 350 508 L 350 498" fill="none" stroke="#7C3AED" stroke-width="2" stroke-dasharray="6,3" marker-end="url(#a-com)"/>
+  <path d="M 350 508 L 194 508 L 194 498" fill="none" stroke="#7C3AED" stroke-width="2" stroke-dasharray="6,3" marker-end="url(#a-com)"/>
+
+  <!-- 12. Branch Mispredict / Exception Flush indicator -->
+  <rect x="1084" y="499" width="182" height="20" rx="4" fill="#FEF2F2" stroke="#FCA5A5"/>
+  <text x="1175" y="513" class="sans wire-lbl" text-anchor="middle" fill="#DC2626">分岐解決・誤予測Flush配信</text>
+
+  <!-- ===================================================================== -->
+  <!-- FOOTER LEGEND                                                         -->
+  <!-- ===================================================================== -->
+  <rect x="28" y="762" width="1384" height="44" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+
+  <line x1="56"  y1="784" x2="104" y2="784" stroke="#334155" stroke-width="2.5" marker-end="url(#a-data)"/>
+  <text x="116"  y="788" class="sans legend-lbl">命令・データフロー</text>
+
+  <line x1="294" y1="784" x2="342" y2="784" stroke="#D97706" stroke-width="2.4" marker-end="url(#a-wb)"/>
+  <text x="354"  y="788" class="sans legend-lbl">ライトバック / バイパス / Wakeup</text>
+
+  <line x1="628" y1="784" x2="676" y2="784" stroke="#7C3AED" stroke-width="2.2" stroke-dasharray="6,3" marker-end="url(#a-com)"/>
+  <text x="688"  y="788" class="sans legend-lbl">コミット・資源解放・予測学習</text>
+
+  <line x1="946" y1="784" x2="994" y2="784" stroke="#DC2626" stroke-width="2.2" stroke-dasharray="6,3" marker-end="url(#a-br)"/>
+  <text x="1006" y="788" class="sans legend-lbl">分岐誤予測 / Load順序違反フラッシュ</text>
+</svg>
