@@ -40,7 +40,7 @@
   background-color: var(--shiki-dark-bg);
 }
 
-/* Prose typography for Markdown blog posts */
+/* Prose typography for Markdown content (Blog & Works) */
 .prose-content {
   @apply text-[1.03rem] leading-[1.85] text-zinc-800 dark:text-zinc-200;
 }
@@ -66,7 +66,7 @@
 }
 
 .prose-content p {
-  @apply my-5;
+  @apply my-5 text-justify;
 }
 
 .prose-content a {
@@ -85,13 +85,17 @@
   @apply my-5 list-decimal space-y-2 pl-6;
 }
 
+.prose-content li {
+  @apply text-justify;
+}
+
 .prose-content li > ul,
 .prose-content li > ol {
   @apply my-2;
 }
 
 .prose-content blockquote {
-  @apply my-6 border-l-2 border-zinc-300 pl-4 text-zinc-600 italic dark:border-zinc-700 dark:text-zinc-400;
+  @apply my-6 border-l-2 border-zinc-300 pl-4 text-justify text-zinc-600 italic dark:border-zinc-700 dark:text-zinc-400;
 }
 
 .prose-content hr {
@@ -103,7 +107,7 @@
 }
 
 .prose-content pre {
-  @apply my-6 overflow-x-auto rounded-xl border border-zinc-200 p-4 font-mono text-sm leading-relaxed dark:border-zinc-800;
+  @apply my-6 overflow-x-auto rounded-xl border border-zinc-200 p-4 text-left font-mono text-sm leading-relaxed dark:border-zinc-800;
 }
 
 .prose-content pre code {
@@ -111,7 +115,7 @@
 }
 
 .prose-content table {
-  @apply my-6 block w-full overflow-x-auto border-collapse text-sm;
+  @apply my-6 block w-full overflow-x-auto border-collapse text-left text-sm;
 }
 
 .prose-content thead {
