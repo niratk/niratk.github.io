@@ -442,6 +442,12 @@ class TextBreakoutGame {
 
   private width = 0;
   private height = 0;
+  private playLeft = 0;
+  private playRight = 0;
+  private leftWallFlash = 0;
+  private rightWallFlash = 0;
+  private leftWallHitY = 0;
+  private rightWallHitY = 0;
   private dpr = 1;
 
   private paddle = {
@@ -615,6 +621,10 @@ class TextBreakoutGame {
     this.pierceTimer = 0;
     this.guardCount = 0;
     this.guardFlash = 0;
+    this.leftWallFlash = 0;
+    this.rightWallFlash = 0;
+    this.playLeft = 0;
+    this.playRight = 0;
     this.combo = 0;
     this.comboTimer = 0;
     this.lastComboVisualState = '';
@@ -699,9 +709,55 @@ class TextBreakoutGame {
     }
   }
 
+  private getPlayWidth(): number {
+    return Math.max(1, this.playRight - this.playLeft);
+  }
+
+  private getPaddleMinX(): number {
+    return this.playLeft + 8;
+  }
+
+  private getPaddleMaxX(paddleW = this.paddle.w): number {
+    return Math.max(this.getPaddleMinX(), this.playRight - paddleW - 8);
+  }
+
+  private updatePlayBounds(): void {
+    let left = 0;
+    let right = this.width;
+
+    const main = document.querySelector('main');
+    if (main) {
+      const rect = main.getBoundingClientRect();
+      if (rect.width >= 240) {
+        left = clamp(Math.floor(rect.left), 0, this.width);
+        right = clamp(Math.ceil(rect.right), 0, this.width);
+      }
+    }
+
+    // Safety guard: ensure all collected blocks stay reachable inside the side walls
+    const pad = Math.ceil(this.ballRadius * 2 + 4);
+    for (const b of this.blocks) {
+      if (b.x < left) left = Math.max(0, Math.floor(b.x - pad));
+      if (b.x + b.w > right) right = Math.min(this.width, Math.ceil(b.x + b.w + pad));
+    }
+    for (const s of this.solidBlocks) {
+      if (s.w <= 0 || s.h <= 0) continue;
+      if (s.x < left) left = Math.max(0, Math.floor(s.x - pad));
+      if (s.x + s.w > right) right = Math.min(this.width, Math.ceil(s.x + s.w + pad));
+    }
+
+    if (right - left < 240) {
+      left = 0;
+      right = this.width;
+    }
+
+    this.playLeft = left;
+    this.playRight = right;
+  }
+
   private getTargetPaddleWidth(): number {
     if (this.wideTimer > 0) {
-      return Math.min(this.width - 32, this.paddle.baseW * WIDE_MULTIPLIER);
+      return Math.min(this.getPlayWidth() - 32, this.paddle.baseW * WIDE_MULTIPLIER);
     }
     return this.paddle.baseW;
   }
@@ -732,7 +788,11 @@ class TextBreakoutGame {
     this.height = window.innerHeight;
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-    this.paddle.baseW = clamp(this.width * 0.14, 88, 136);
+    this.ballRadius = this.width < 640 ? 6 : 7;
+    this.updatePlayBounds();
+    const playWidth = this.getPlayWidth();
+
+    this.paddle.baseW = clamp(playWidth * 0.14, 88, 136);
     this.paddle.w = this.getTargetPaddleWidth();
     this.paddle.h = PADDLE_HEIGHT;
 
@@ -751,15 +811,15 @@ class TextBreakoutGame {
     }
 
     if (this.paddle.x === 0) {
-      this.paddle.x = (this.width - this.paddle.w) / 2;
+      this.paddle.x = this.playLeft + (playWidth - this.paddle.w) / 2;
     } else {
-      this.paddle.x = clamp(this.paddle.x, 8, this.width - this.paddle.w - 8);
+      this.paddle.x = clamp(this.paddle.x, this.getPaddleMinX(), this.getPaddleMaxX());
     }
 
-    this.ballRadius = this.width < 640 ? 6 : 7;
     this.baseBallSpeed = clamp(this.height * 0.56, 380, 520);
     for (const ball of this.balls) {
       ball.r = this.ballRadius;
+      ball.x = clamp(ball.x, this.playLeft + ball.r, this.playRight - ball.r);
     }
 
     if (this.canvas && this.ctx) {
@@ -1108,6 +1168,7 @@ class TextBreakoutGame {
 
     this.totalBlocks = this.blocks.length;
     this.destroyedBlocks = 0;
+    this.updatePlayBounds();
   }
 
   private remeasureBlocks(): void {
@@ -1168,7 +1229,7 @@ class TextBreakoutGame {
     this.guardFlash = 0;
     this.items = [];
     this.paddle.w = this.paddle.baseW;
-    this.paddle.x = clamp(this.paddle.x, 8, this.width - this.paddle.w - 8);
+    this.paddle.x = clamp(this.paddle.x, this.getPaddleMinX(), this.getPaddleMaxX());
   }
 
   private resetGameState(): void {
@@ -1194,12 +1255,14 @@ class TextBreakoutGame {
     this.floatingScores = [];
     this.scanTime = 0.55;
     this.missFlash = 0;
+    this.leftWallFlash = 0;
+    this.rightWallFlash = 0;
     this.elapsedTime = 0;
 
     this.clearActivePowerUps();
     this.resetChargeState();
     this.paddle.w = this.paddle.baseW;
-    this.paddle.x = (this.width - this.paddle.w) / 2;
+    this.paddle.x = this.playLeft + (this.getPlayWidth() - this.paddle.w) / 2;
     this.paddle.y = clamp(this.getDefaultPaddleY(), this.getPaddleMinY(), this.getPaddleMaxY());
     this.paddle.prevEffectiveY = this.paddle.y;
     this.paddle.bounceOffset = 0;
@@ -1291,7 +1354,11 @@ class TextBreakoutGame {
     if (Math.random() > dropRate) return;
 
     const type = pickRandomPowerUp();
-    const x = clamp(block.x + block.w / 2, ITEM_WIDTH / 2 + 8, this.width - ITEM_WIDTH / 2 - 8);
+    const x = clamp(
+      block.x + block.w / 2,
+      this.playLeft + ITEM_WIDTH / 2 + 8,
+      this.playRight - ITEM_WIDTH / 2 - 8,
+    );
     const y = block.y + block.h / 2;
     this.items.push({
       type,
@@ -1320,7 +1387,11 @@ class TextBreakoutGame {
       for (const baseAngle of angles) {
         if (this.balls.length >= MAX_BALLS) break;
         const angle = baseAngle + (Math.random() - 0.5) * 0.14;
-        const bx = clamp(anchor.x, this.ballRadius + 4, this.width - this.ballRadius - 4);
+        const bx = clamp(
+          anchor.x,
+          this.playLeft + this.ballRadius + 4,
+          this.playRight - this.ballRadius - 4,
+        );
         const by = clamp(anchor.y, HUD_HEIGHT + this.ballRadius + 4, this.paddle.y - this.ballRadius - 4);
         const b = this.createBall(
           bx,
@@ -1950,7 +2021,7 @@ class TextBreakoutGame {
     const targetX = clientX - this.paddle.w / 2;
     const touchOffsetY = pointerType === 'touch' ? 32 : 0;
     const targetY = clientY - touchOffsetY - this.paddle.h / 2;
-    this.paddle.x = clamp(targetX, 8, this.width - this.paddle.w - 8);
+    this.paddle.x = clamp(targetX, this.getPaddleMinX(), this.getPaddleMaxX());
     this.paddle.y = clamp(targetY, this.getPaddleMinY(), this.getPaddleMaxY());
     if (this.phase === 'ready' && this.balls[0]) {
       this.balls[0].x = this.paddle.x + this.paddle.w / 2;
@@ -2111,6 +2182,11 @@ class TextBreakoutGame {
     if (!this.active) return;
     this.updateViewportMetrics();
     this.remeasureBlocks();
+    this.updatePlayBounds();
+    this.paddle.x = clamp(this.paddle.x, this.getPaddleMinX(), this.getPaddleMaxX());
+    for (const ball of this.balls) {
+      ball.x = clamp(ball.x, this.playLeft + ball.r, this.playRight - ball.r);
+    }
     if (this.phase === 'ready' && this.balls[0]) {
       this.balls[0].x = this.paddle.x + this.paddle.w / 2;
       this.balls[0].y = this.paddle.y - this.balls[0].r - 1;
@@ -2251,8 +2327,9 @@ class TextBreakoutGame {
 
   private spawnCelebration(): void {
     const colors = ['#10b981', '#3b82f6', '#f59e0b', '#ec4899', '#8b5cf6'];
+    const playWidth = this.getPlayWidth();
     for (let i = 0; i < 60; i++) {
-      const x = this.width * (0.2 + Math.random() * 0.6);
+      const x = this.playLeft + playWidth * (0.15 + Math.random() * 0.7);
       const y = this.height * (0.25 + Math.random() * 0.35);
       const angle = Math.random() * Math.PI * 2;
       const speed = 100 + Math.random() * 260;
@@ -2337,6 +2414,12 @@ class TextBreakoutGame {
     if (this.guardFlash > 0) {
       this.guardFlash = Math.max(0, this.guardFlash - dt * 2.6);
     }
+    if (this.leftWallFlash > 0) {
+      this.leftWallFlash = Math.max(0, this.leftWallFlash - dt * 3.8);
+    }
+    if (this.rightWallFlash > 0) {
+      this.rightWallFlash = Math.max(0, this.rightWallFlash - dt * 3.8);
+    }
     for (const s of this.solidBlocks) {
       if (s.hitFlash > 0) {
         s.hitFlash = Math.max(0, s.hitFlash - dt * 3.8);
@@ -2357,7 +2440,11 @@ class TextBreakoutGame {
       const centerX = this.paddle.x + this.paddle.w / 2;
       const factor = 1 - Math.exp(-14 * dt);
       this.paddle.w += (targetPaddleW - this.paddle.w) * factor;
-      this.paddle.x = clamp(centerX - this.paddle.w / 2, 8, this.width - this.paddle.w - 8);
+      this.paddle.x = clamp(
+        centerX - this.paddle.w / 2,
+        this.getPaddleMinX(),
+        this.getPaddleMaxX(),
+      );
     } else {
       this.paddle.w = targetPaddleW;
     }
@@ -2407,12 +2494,12 @@ class TextBreakoutGame {
           moveX *= Math.SQRT1_2;
           moveY *= Math.SQRT1_2;
         }
-        const paddleSpeedX = Math.max(540, this.width * 0.65);
+        const paddleSpeedX = Math.max(540, this.getPlayWidth() * 0.65);
         const paddleSpeedY = Math.max(440, this.height * 0.58);
         this.paddle.x = clamp(
           this.paddle.x + moveX * paddleSpeedX * dt,
-          8,
-          this.width - this.paddle.w - 8,
+          this.getPaddleMinX(),
+          this.getPaddleMaxX(),
         );
         this.paddle.y = clamp(
           this.paddle.y + moveY * paddleSpeedY * dt,
@@ -2587,14 +2674,18 @@ class TextBreakoutGame {
         ball.x += ball.vx * stepDt;
         ball.y += ball.vy * stepDt;
 
-        // Wall collisions
-        if (ball.x - ball.r <= 0) {
-          ball.x = ball.r;
+        // Wall collisions (bounded by side walls aligned to the main content column)
+        if (ball.x - ball.r <= this.playLeft) {
+          ball.x = this.playLeft + ball.r;
           ball.vx = Math.abs(ball.vx);
+          this.leftWallFlash = 1;
+          this.leftWallHitY = ball.y;
           this.sound.playWall();
-        } else if (ball.x + ball.r >= this.width) {
-          ball.x = this.width - ball.r;
+        } else if (ball.x + ball.r >= this.playRight) {
+          ball.x = this.playRight - ball.r;
           ball.vx = -Math.abs(ball.vx);
+          this.rightWallFlash = 1;
+          this.rightWallHitY = ball.y;
           this.sound.playWall();
         }
 
@@ -2661,7 +2752,7 @@ class TextBreakoutGame {
               );
               this.spawnSmashParticles(ball.x, subPaddleY, power);
               this.floatingScores.push({
-                x: clamp(ball.x, 56, this.width - 56),
+                x: clamp(ball.x, this.playLeft + 56, this.playRight - 56),
                 y: subPaddleY - 18,
                 text: power >= 0.85 ? 'MAX SMASH!' : 'SMASH!',
                 color: power >= 0.85 ? '#ea580c' : '#d97706',
@@ -2689,7 +2780,7 @@ class TextBreakoutGame {
           this.guardFlash = 1;
           this.spawnBurstParticles(ball.x, guardY, '#3b82f6', 14);
           this.floatingScores.push({
-            x: clamp(ball.x, 48, this.width - 48),
+            x: clamp(ball.x, this.playLeft + 48, this.playRight - 48),
             y: guardY - 14,
             text: 'GUARD!',
             color: '#2563eb',
@@ -2842,13 +2933,17 @@ class TextBreakoutGame {
           }
 
           if (collided) {
-            // Re-clamp against viewport walls in case a solid block sits flush with an edge
-            if (ball.x - ball.r < 0) {
-              ball.x = ball.r;
+            // Re-clamp against play-area walls in case a solid block sits flush with an edge
+            if (ball.x - ball.r < this.playLeft) {
+              ball.x = this.playLeft + ball.r;
               ball.vx = Math.abs(ball.vx);
-            } else if (ball.x + ball.r > this.width) {
-              ball.x = this.width - ball.r;
+              this.leftWallFlash = 1;
+              this.leftWallHitY = ball.y;
+            } else if (ball.x + ball.r > this.playRight) {
+              ball.x = this.playRight - ball.r;
               ball.vx = -Math.abs(ball.vx);
+              this.rightWallFlash = 1;
+              this.rightWallHitY = ball.y;
             }
             if (ball.y - ball.r < HUD_HEIGHT) {
               ball.y = HUD_HEIGHT + ball.r;
@@ -3289,6 +3384,118 @@ class TextBreakoutGame {
     ctx.restore();
   }
 
+  private drawSideWalls(
+    ctx: CanvasRenderingContext2D,
+    isDark: boolean,
+    scanY: number | null,
+  ): void {
+    const hasLeft = this.playLeft > 0.5;
+    const hasRight = this.width - this.playRight > 0.5;
+    if (!hasLeft && !hasRight) return;
+
+    const top = HUD_HEIGHT;
+    const wallH = Math.max(0, this.height - top);
+    if (wallH <= 0) return;
+
+    const drawWallSide = (
+      side: 'left' | 'right',
+      boundaryX: number,
+      outerX: number,
+      outerW: number,
+      flash: number,
+      hitY: number,
+    ) => {
+      ctx.save();
+
+      // 1. Subtle outer margin backdrop to distinguish the non-playable side area
+      ctx.fillStyle = isDark ? 'rgba(0, 0, 0, 0.32)' : 'rgba(24, 24, 27, 0.045)';
+      ctx.fillRect(outerX, top, outerW, wallH);
+
+      // 2. Soft edge gradient fading away from the collision wall
+      const fadeW = Math.min(28, outerW);
+      if (fadeW > 0.5) {
+        const edgeGrad =
+          side === 'left'
+            ? ctx.createLinearGradient(boundaryX, 0, boundaryX - fadeW, 0)
+            : ctx.createLinearGradient(boundaryX, 0, boundaryX + fadeW, 0);
+        if (isDark) {
+          edgeGrad.addColorStop(0, `rgba(250, 250, 250, ${(0.07 + flash * 0.09).toFixed(3)})`);
+          edgeGrad.addColorStop(1, 'rgba(250, 250, 250, 0)');
+        } else {
+          edgeGrad.addColorStop(0, `rgba(24, 24, 27, ${(0.075 + flash * 0.08).toFixed(3)})`);
+          edgeGrad.addColorStop(1, 'rgba(24, 24, 27, 0)');
+        }
+        ctx.fillStyle = edgeGrad;
+        ctx.fillRect(
+          side === 'left' ? boundaryX - fadeW : boundaryX,
+          top,
+          fadeW,
+          wallH,
+        );
+      }
+
+      // 3. Crisp collision rail whose inner edge aligns exactly with boundaryX
+      const railW = Math.min(2, outerW);
+      const railX = side === 'left' ? boundaryX - railW : boundaryX;
+      ctx.fillStyle = isDark
+        ? `rgba(250, 250, 250, ${(0.24 + flash * 0.34).toFixed(3)})`
+        : `rgba(24, 24, 27, ${(0.24 + flash * 0.34).toFixed(3)})`;
+      ctx.fillRect(railX, top, railW, wallH);
+
+      // 4. Opening scan pass highlight along the wall rail
+      if (scanY !== null && scanY >= top && scanY <= this.height) {
+        const scanTop = Math.max(top, scanY - 40);
+        const scanBottom = Math.min(this.height, scanY + 40);
+        if (scanBottom > scanTop) {
+          const scanGrad = ctx.createLinearGradient(0, scanY - 40, 0, scanY + 40);
+          scanGrad.addColorStop(0, isDark ? 'rgba(250, 250, 250, 0)' : 'rgba(24, 24, 27, 0)');
+          scanGrad.addColorStop(
+            0.5,
+            isDark ? 'rgba(250, 250, 250, 0.55)' : 'rgba(24, 24, 27, 0.45)',
+          );
+          scanGrad.addColorStop(1, isDark ? 'rgba(250, 250, 250, 0)' : 'rgba(24, 24, 27, 0)');
+          ctx.fillStyle = scanGrad;
+          ctx.fillRect(railX, scanTop, railW, scanBottom - scanTop);
+        }
+      }
+
+      // 5. Localized impact highlight on ball bounce
+      if (flash > 0.02) {
+        const clampedHitY = clamp(hitY, top, this.height);
+        const span = 64;
+        const glowTop = Math.max(top, clampedHitY - span);
+        const glowBottom = Math.min(this.height, clampedHitY + span);
+        if (glowBottom > glowTop) {
+          const glowGrad = ctx.createLinearGradient(0, clampedHitY - span, 0, clampedHitY + span);
+          const rgb = isDark ? '250, 250, 250' : '24, 24, 27';
+          glowGrad.addColorStop(0, `rgba(${rgb}, 0)`);
+          glowGrad.addColorStop(0.5, `rgba(${rgb}, ${(flash * 0.85).toFixed(3)})`);
+          glowGrad.addColorStop(1, `rgba(${rgb}, 0)`);
+          ctx.fillStyle = glowGrad;
+          const hitRailW = Math.min(3, outerW);
+          const hitRailX = side === 'left' ? boundaryX - hitRailW : boundaryX;
+          ctx.fillRect(hitRailX, glowTop, hitRailW, glowBottom - glowTop);
+        }
+      }
+
+      ctx.restore();
+    };
+
+    if (hasLeft) {
+      drawWallSide('left', this.playLeft, 0, this.playLeft, this.leftWallFlash, this.leftWallHitY);
+    }
+    if (hasRight) {
+      drawWallSide(
+        'right',
+        this.playRight,
+        this.playRight,
+        this.width - this.playRight,
+        this.rightWallFlash,
+        this.rightWallHitY,
+      );
+    }
+  }
+
   private render(): void {
     const ctx = this.ctx;
     if (!ctx) return;
@@ -3308,6 +3515,11 @@ class TextBreakoutGame {
       this.scanTime > 0
         ? HUD_HEIGHT + (1 - this.scanTime / 0.55) * (blockZoneBottom - HUD_HEIGHT)
         : null;
+
+    // Side walls enclosing the guaranteed content column on wide viewports
+    if (this.phase !== 'empty') {
+      this.drawSideWalls(ctx, isDark, scanY);
+    }
 
     // Opening scan effect: briefly highlight detected character blocks
     if (scanY !== null && this.blocks.length > 0) {
@@ -3337,6 +3549,10 @@ class TextBreakoutGame {
     }
 
     // Block hit-zone boundary line (characters above this line are breakable blocks)
+    const playLeft = this.playLeft;
+    const playRight = this.playRight;
+    const playWidth = this.getPlayWidth();
+
     if (this.phase !== 'empty') {
       const lineY = Math.round(blockZoneBottom) + 0.5;
       ctx.save();
@@ -3351,15 +3567,15 @@ class TextBreakoutGame {
         zoneGrad.addColorStop(1, 'rgba(24, 24, 27, 0.01)');
       }
       ctx.fillStyle = zoneGrad;
-      ctx.fillRect(0, lineY, this.width, this.height - lineY);
+      ctx.fillRect(playLeft, lineY, playWidth, this.height - lineY);
 
       // Dashed boundary line
       ctx.setLineDash([6, 6]);
       ctx.strokeStyle = isDark ? 'rgba(250, 250, 250, 0.28)' : 'rgba(24, 24, 27, 0.24)';
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(0, lineY);
-      ctx.lineTo(this.width, lineY);
+      ctx.moveTo(playLeft, lineY);
+      ctx.lineTo(playRight, lineY);
       ctx.stroke();
 
       // Boundary label
@@ -3368,7 +3584,7 @@ class TextBreakoutGame {
       ctx.textAlign = 'right';
       ctx.textBaseline = 'bottom';
       ctx.fillStyle = isDark ? 'rgba(250, 250, 250, 0.48)' : 'rgba(24, 24, 27, 0.45)';
-      ctx.fillText('▲ ここまでブロック判定', this.width - 14, lineY - 5);
+      ctx.fillText('▲ ここまでブロック判定', playRight - 14, lineY - 5);
 
       ctx.restore();
     }
@@ -3383,23 +3599,23 @@ class TextBreakoutGame {
       glowGrad.addColorStop(0, 'rgba(59, 130, 246, 0)');
       glowGrad.addColorStop(1, `rgba(59, 130, 246, ${0.22 * pulse})`);
       ctx.fillStyle = glowGrad;
-      ctx.fillRect(0, guardY - 18, this.width, this.height - (guardY - 18));
+      ctx.fillRect(playLeft, guardY - 18, playWidth, this.height - (guardY - 18));
 
       ctx.shadowColor = 'rgba(59, 130, 246, 0.75)';
       ctx.shadowBlur = 10;
       ctx.strokeStyle = `rgba(59, 130, 246, ${0.85 * pulse})`;
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.moveTo(0, guardY);
-      ctx.lineTo(this.width, guardY);
+      ctx.moveTo(playLeft, guardY);
+      ctx.lineTo(playRight, guardY);
       ctx.stroke();
 
       ctx.shadowColor = 'transparent';
       ctx.strokeStyle = 'rgba(191, 219, 254, 0.85)';
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(0, guardY);
-      ctx.lineTo(this.width, guardY);
+      ctx.moveTo(playLeft, guardY);
+      ctx.lineTo(playRight, guardY);
       ctx.stroke();
 
       ctx.restore();
@@ -3411,7 +3627,7 @@ class TextBreakoutGame {
       grad.addColorStop(0, 'rgba(59, 130, 246, 0)');
       grad.addColorStop(1, `rgba(59, 130, 246, ${this.guardFlash * 0.35})`);
       ctx.fillStyle = grad;
-      ctx.fillRect(0, this.height - 90, this.width, 90);
+      ctx.fillRect(playLeft, this.height - 90, playWidth, 90);
     }
 
     // Miss flash at bottom edge
@@ -3420,7 +3636,7 @@ class TextBreakoutGame {
       grad.addColorStop(0, 'rgba(244, 63, 94, 0)');
       grad.addColorStop(1, `rgba(244, 63, 94, ${this.missFlash * 0.35})`);
       ctx.fillStyle = grad;
-      ctx.fillRect(0, this.height - 140, this.width, 140);
+      ctx.fillRect(playLeft, this.height - 140, playWidth, 140);
     }
 
     // Falling power-up items
@@ -3493,7 +3709,11 @@ class TextBreakoutGame {
 
     // Paddle
     if (this.phase !== 'empty') {
-      const px = clamp(this.paddle.x + this.paddle.shakeX, 4, this.width - this.paddle.w - 4);
+      const px = clamp(
+        this.paddle.x + this.paddle.shakeX,
+        playLeft + 4,
+        playRight - this.paddle.w - 4,
+      );
       const py = this.getEffectivePaddleY() + this.paddle.bounceOffset;
       const charge = this.paddle.chargeLevel;
       const isCharging = this.paddle.charging && charge > 0;
