@@ -27,7 +27,49 @@
 </button>
 
 <script>
-  import { initBreakoutToggle } from '@/scripts/breakout';
+  type BreakoutModule = typeof import('@/scripts/breakout');
 
-  initBreakoutToggle('breakout-toggle');
+  let breakoutModule: BreakoutModule | null = null;
+  let loadingPromise: Promise<BreakoutModule> | null = null;
+
+  const syncAria = (active: boolean) => {
+    document.getElementById('breakout-toggle')?.setAttribute('aria-pressed', String(active));
+  };
+
+  const loadBreakout = (): Promise<BreakoutModule> => {
+    if (breakoutModule) return Promise.resolve(breakoutModule);
+    if (!loadingPromise) {
+      loadingPromise = import('@/scripts/breakout')
+        .then((mod) => {
+          breakoutModule = mod;
+          return mod;
+        })
+        .catch((err) => {
+          loadingPromise = null;
+          throw err;
+        });
+    }
+    return loadingPromise;
+  };
+
+  const bindBreakoutToggle = () => {
+    const btn = document.getElementById('breakout-toggle');
+    if (!btn) return;
+
+    syncAria(breakoutModule?.isBreakoutActive() ?? false);
+
+    if (btn.dataset.breakoutBound === 'true') return;
+    btn.dataset.breakoutBound = 'true';
+
+    btn.addEventListener('click', async () => {
+      const mod = await loadBreakout();
+      mod.toggleBreakout(syncAria);
+    });
+  };
+
+  bindBreakoutToggle();
+  document.addEventListener('astro:page-load', bindBreakoutToggle);
+  document.addEventListener('astro:before-preparation', () => {
+    breakoutModule?.stopBreakout();
+  });
 </script>

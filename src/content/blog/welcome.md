@@ -52,4 +52,4 @@ export function greet(name: string): string {
 
 本文中の `##`（見出し 2）と `###`（見出し 3）から目次が自動で生成されます。デスクトップ画面では右側に追従し、モバイル画面では記事上部の折りたたみメニューから移動できます。
 
-数式の記述方法については、[KaTeX による数式表示ガイド](/blog/math-rendering-guide) を参照してください。
+数式の記述方法については、[KaTeX による数式表示ガイド](/blog/math-rendering-guide/) を参照してください。

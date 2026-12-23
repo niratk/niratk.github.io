@@ -1,9 +1,10 @@
 ---
-import 'katex/dist/katex.min.css';
 import type { MarkdownHeading } from 'astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import ImageLightbox from '@/components/ImageLightbox.astro';
+import KatexStyles from '@/components/KatexStyles.astro';
 import TableOfContents from '@/components/TableOfContents.astro';
+import { hasMathSyntax } from '@/utils/math';
 import {
   estimateReadingTime,
   formatDate,
@@ -22,6 +23,7 @@ interface Props {
 const { post, headings, prevPost, nextPost } = Astro.props;
 const readingTime = estimateReadingTime(post.body);
 const hasToc = headings.some((h) => h.depth === 2 || h.depth === 3);
+const hasMath = hasMathSyntax(post.body);
 ---
 
 <BaseLayout
@@ -32,9 +34,10 @@ const hasToc = headings.some((h) => h.depth === 2 || h.depth === 3);
   updatedDate={post.data.updatedDate}
   tags={post.data.tags}
 >
+  {hasMath && <KatexStyles slot="head" />}
   <div class="mb-8">
     <a
-      href="/blog"
+      href="/blog/"
       class="inline-flex items-center gap-1.5 text-sm text-zinc-500 transition-colors hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
     >
       <span aria-hidden="true">&larr;</span>
@@ -109,7 +112,7 @@ const hasToc = headings.some((h) => h.depth === 2 || h.depth === 3);
             <div>
               {prevPost && (
                 <a
-                  href={`/blog/${prevPost.id}`}
+                  href={`/blog/${prevPost.id}/`}
                   class="group block rounded-xl border border-zinc-200 p-4 transition-colors hover:border-zinc-300 hover:bg-zinc-50/70 dark:border-zinc-800 dark:hover:border-zinc-700 dark:hover:bg-zinc-900/50"
                 >
                   <span class="text-xs text-zinc-500 dark:text-zinc-400">
@@ -124,7 +127,7 @@ const hasToc = headings.some((h) => h.depth === 2 || h.depth === 3);
             <div>
               {nextPost && (
                 <a
-                  href={`/blog/${nextPost.id}`}
+                  href={`/blog/${nextPost.id}/`}
                   class="group block rounded-xl border border-zinc-200 p-4 text-right transition-colors hover:border-zinc-300 hover:bg-zinc-50/70 dark:border-zinc-800 dark:hover:border-zinc-700 dark:hover:bg-zinc-900/50"
                 >
                   <span class="text-xs text-zinc-500 dark:text-zinc-400">

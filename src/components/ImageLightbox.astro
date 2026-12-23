@@ -78,7 +78,13 @@
 </style>
 
 <script>
-  import { initImageLightbox } from '@/scripts/image-lightbox';
+  import { cleanupImageLightbox, initImageLightbox } from '@/scripts/image-lightbox';
 
   initImageLightbox();
+  document.addEventListener('astro:page-load', () => {
+    initImageLightbox();
+  });
+  document.addEventListener('astro:before-swap', () => {
+    cleanupImageLightbox();
+  });
 </script>

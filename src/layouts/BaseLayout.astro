@@ -28,14 +28,23 @@ const { title, description, ogType, pubDate, updatedDate, tags } = Astro.props;
       updatedDate={updatedDate}
       tags={tags}
     />
+    <slot name="head" />
     <script is:inline>
       (() => {
-        const stored = localStorage.getItem('theme');
-        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-        if (stored === 'dark' || (!stored && prefersDark)) {
-          document.documentElement.classList.add('dark');
-        } else {
-          document.documentElement.classList.remove('dark');
+        const applyTheme = (doc) => {
+          const stored = localStorage.getItem('theme');
+          const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          const isDark = stored === 'dark' || (!stored && prefersDark);
+          doc.documentElement.classList.toggle('dark', isDark);
+        };
+
+        applyTheme(document);
+
+        if (!window.__themeTransitionListenerRegistered) {
+          window.__themeTransitionListenerRegistered = true;
+          document.addEventListener('astro:before-swap', (event) => {
+            applyTheme(event.newDocument);
+          });
         }
       })();
     </script>

@@ -7,6 +7,11 @@ import rehypeKatex from 'rehype-katex';
 
 export default defineConfig({
   site: 'https://niratk.github.io',
+  trailingSlash: 'always',
+  prefetch: {
+    prefetchAll: true,
+    defaultStrategy: 'hover',
+  },
   integrations: [sitemap()],
   vite: {
     plugins: [tailwindcss()],

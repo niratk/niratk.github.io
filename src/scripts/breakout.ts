@@ -533,6 +533,10 @@ class TextBreakoutGame {
     this.bestScore = Number.isFinite(savedBest) && savedBest > 0 ? savedBest : 0;
   }
 
+  public setOnStateChange(onStateChange?: (active: boolean) => void): void {
+    this.onStateChange = onStateChange;
+  }
+
   public isActive(): boolean {
     return this.active;
   }
@@ -3723,23 +3727,39 @@ class TextBreakoutGame {
 
 let gameInstance: TextBreakoutGame | null = null;
 
+function ensureGameInstance(onStateChange?: (active: boolean) => void): TextBreakoutGame {
+  if (!gameInstance) {
+    gameInstance = new TextBreakoutGame(onStateChange);
+  } else if (onStateChange) {
+    gameInstance.setOnStateChange(onStateChange);
+  }
+  return gameInstance;
+}
+
+export function toggleBreakout(onStateChange?: (active: boolean) => void): void {
+  ensureGameInstance(onStateChange).toggle();
+}
+
+export function stopBreakout(): void {
+  gameInstance?.stop();
+}
+
+export function isBreakoutActive(): boolean {
+  return gameInstance?.isActive() ?? false;
+}
+
 export function initBreakoutToggle(buttonId: string): void {
   const btn = document.getElementById(buttonId);
   if (!btn) return;
 
   const syncAria = (active: boolean) => {
-    btn.setAttribute('aria-pressed', String(active));
+    document.getElementById(buttonId)?.setAttribute('aria-pressed', String(active));
   };
 
-  if (!gameInstance) {
-    gameInstance = new TextBreakoutGame((active) => {
-      syncAria(active);
-    });
-  }
-
-  syncAria(gameInstance.isActive());
+  const game = ensureGameInstance(syncAria);
+  syncAria(game.isActive());
 
   btn.addEventListener('click', () => {
-    gameInstance?.toggle();
+    game.toggle();
   });
 }
