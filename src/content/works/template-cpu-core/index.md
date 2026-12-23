@@ -17,7 +17,7 @@ tech: ["SystemVerilog", "FPGA", "Vivado", "OoO CPU"]
 #     caption: "実機で出力したレイトレーシング結果"
 links:
   - label: "関連記事（準備中）"
-    url: "/blog"
+    url: "/blog/"
 featured: true
 draft: true
 ---

@@ -1,5 +1,9 @@
 ---
+import { ClientRouter } from 'astro:transitions';
 import { SITE } from '@/data/site';
+
+const GOOGLE_FONTS_URL =
+  'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+JP:wght@400..700&display=swap';
 
 interface Props {
   title?: string;
@@ -66,10 +70,24 @@ const canonicalURL = new URL(Astro.url.pathname, Astro.site ?? SITE.url);
 <meta name="twitter:title" content={pageTitle} />
 <meta name="twitter:description" content={description} />
 
-<!-- Fonts -->
+<!-- Fonts (non-blocking load, persisted across ClientRouter navigations) -->
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link
-  href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500;600;700&display=swap"
-  rel="stylesheet"
+  rel="preload"
+  as="style"
+  href={GOOGLE_FONTS_URL}
+  data-astro-transition-persist="google-fonts-preload"
 />
+<link
+  rel="stylesheet"
+  href={GOOGLE_FONTS_URL}
+  media="print"
+  onload="if(this.media!=='all')this.setAttribute('media','all')"
+  data-astro-transition-persist="google-fonts-stylesheet"
+/>
+<noscript>
+  <link rel="stylesheet" href={GOOGLE_FONTS_URL} />
+</noscript>
+
+<ClientRouter />

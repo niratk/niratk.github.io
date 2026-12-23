@@ -32,7 +32,7 @@ export function slugifyTag(tag: string): string {
 }
 
 export function getTagHref(tag: string): string {
-  return `/blog/tags/${encodeURIComponent(slugifyTag(tag))}`;
+  return `/blog/tags/${encodeURIComponent(slugifyTag(tag))}/`;
 }
 
 export function getAllTags(posts: BlogPost[]): TagCount[] {

@@ -49,12 +49,21 @@ function applyDisplaySize(
   modalImg.style.height = `${Math.round(nh * scale)}px`;
 }
 
+let activeLightboxCleanup: (() => void) | null = null;
+
+export function cleanupImageLightbox(): void {
+  activeLightboxCleanup?.();
+  activeLightboxCleanup = null;
+}
+
 export function initImageLightbox(
   dialogId = 'image-lightbox',
   containerSelector = '[data-lightbox-scope], .prose-content',
 ): void {
   const dialog = document.getElementById(dialogId) as HTMLDialogElement | null;
   if (!dialog || dialog.dataset.initialized === 'true') return;
+
+  cleanupImageLightbox();
 
   const modalImg = dialog.querySelector<HTMLImageElement>('[data-lightbox-image]');
   const captionEl = dialog.querySelector<HTMLElement>('[data-lightbox-caption]');
@@ -258,4 +267,12 @@ export function initImageLightbox(
     }
     close();
   });
+
+  activeLightboxCleanup = () => {
+    if (dialog.open || isClosing || scrollLocked) {
+      finalizeClose();
+    } else {
+      window.removeEventListener('resize', handleResize);
+    }
+  };
 }

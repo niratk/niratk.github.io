@@ -45,7 +45,7 @@ const { tagName, tagSlug, posts, allTags, totalPosts } = Astro.props;
 >
   <header class="pb-10">
     <a
-      href="/blog"
+      href="/blog/"
       class="inline-flex items-center gap-1.5 text-sm text-zinc-500 transition-colors hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
     >
       <span aria-hidden="true">&larr;</span>
@@ -63,7 +63,7 @@ const { tagName, tagSlug, posts, allTags, totalPosts } = Astro.props;
 
     <nav aria-label="Filter by tag" class="mt-6 flex flex-wrap items-center gap-2">
       <a
-        href="/blog"
+        href="/blog/"
         class="rounded-full border border-zinc-200 bg-white px-3 py-1 text-xs font-medium text-zinc-600 transition-colors hover:border-zinc-300 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:text-zinc-100"
       >
         All ({totalPosts})

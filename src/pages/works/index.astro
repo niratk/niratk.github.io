@@ -78,10 +78,11 @@ const categories = getWorkCategories(works);
 </BaseLayout>
 
 <script>
-  (() => {
+  const initWorksFilter = () => {
     const filterRoot = document.querySelector<HTMLElement>('[data-works-filter]');
     const grid = document.querySelector<HTMLElement>('[data-works-grid]');
-    if (!filterRoot || !grid) return;
+    if (!filterRoot || !grid || filterRoot.dataset.filterInitialized === 'true') return;
+    filterRoot.dataset.filterInitialized = 'true';
 
     const buttons = Array.from(
       filterRoot.querySelectorAll<HTMLButtonElement>('[data-filter-category]'),
@@ -153,5 +154,8 @@ const categories = getWorkCategories(works);
     if (initialCategory !== 'all') {
       applyFilter(initialCategory, false);
     }
-  })();
+  };
+
+  initWorksFilter();
+  document.addEventListener('astro:page-load', initWorksFilter);
 </script>
