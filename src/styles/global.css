@@ -42,7 +42,7 @@
 
 /* Prose typography for Markdown content (Blog & Works) */
 .prose-content {
-  @apply text-[1.03rem] leading-[1.85] text-zinc-800 dark:text-zinc-200;
+  @apply text-[1.03rem] leading-[1.7] text-zinc-800 dark:text-zinc-200;
 }
 
 .prose-content > :first-child {
@@ -66,7 +66,7 @@
 }
 
 .prose-content p {
-  @apply my-5 text-justify;
+  @apply mb-6 text-justify;
 }
 
 .prose-content a {
